@@ -27,6 +27,7 @@ describe('15:05 who picks up Ronan', () => {
     expect(s.api.chat(USERS.Nanny!.id)).toHaveLength(0);
     expect(s.api.chat(USERS.Oleg!.id).some((m) => m.text.includes('Ronan'))).toBe(false);
     expect(lastFrame(s)).toEqual({ kind: 'pickup', kid: 'Ronan', at: '4:30', taker: null });
+    expect(s.api.last(OWNER.id)!.text).toBe('Asked Mike and Grandma: who picks up Ronan at 4:30? Waiting…');
   });
 
   it('first press wins: every card changes, the presser gets an ephemeral reply, the lens says Mike', async () => {
@@ -38,6 +39,8 @@ describe('15:05 who picks up Ronan', () => {
     for (const n of ['Grandma', 'Nanny']) expect(s.api.last(USERS[n]!.id)).toMatchObject({ text: 'Mike is picking up Ronan ✓', buttons: [] });
     expect(s.api.ephemerals.at(-1)!.text).toBe('You’re picking up Ronan at 4:30 ✓');
     expect(lastFrame(s)).toEqual({ kind: 'pickup', kid: 'Ronan', at: '4:30', taker: 'Mike' });
+    // her own status line in Telegram (live test 23.11: she saw nothing change) turns into the answer
+    expect(s.api.last(OWNER.id)!.text).toBe('Mike is picking up Ronan ✓');
     // double press: Grandma a moment later (her screen still had the button), Mike again
     await s.app.handleUpdate(s.f.press(USERS.Grandma!, grandmaCard, grandmaCard.data));
     await s.app.handleUpdate(s.f.press(USERS.Mike!, mikeCard, mikeCard.data));

@@ -45,7 +45,9 @@ describe('demo day, 9:30 → 16:26', () => {
     expect(api.last(USERS.Grandma!.id)!.text).toBe('Ronan is with Mike ✓');
     expect(api.last(USERS.Nanny!.id)!.text).toBe('Ronan is with Mike ✓');
     expect(api.ephemerals.some((e) => e.text === 'Mike already took it')).toBe(true);
-    expect(api.chat(OWNER.id).at(-1)!.text).toBe('Quiet mode on until 4:00 PM. People who write get one short reply from you; urgent messages still reach the glasses.');
+    expect(api.chat(OWNER.id).some((m) => m.text === 'Quiet mode on until 4:00 PM. People who write get one short reply from you; urgent messages still reach the glasses.')).toBe(true);
+    // her own pickup status line (live test 23.11: she saw nothing in Telegram) ends with the arrival
+    expect(api.chat(OWNER.id).at(-1)!.text).toBe('Ronan is with Mike ✓');
   });
 
   it('no message text in the logs', () => {

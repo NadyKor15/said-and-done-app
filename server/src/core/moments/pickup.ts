@@ -14,6 +14,7 @@ import type { Core } from '../context.ts';
 import { timeLabel } from '../clock.ts';
 import type { LensAction, LensOwner } from '../lens-hub.ts';
 import type { Person } from '../roster.ts';
+import { joinNames } from '../text.ts';
 import { answer, cb, editText, replyToPresser, sendText, type MessageRef } from '../tg.ts';
 import type { ApproachMoment } from './approach.ts';
 
@@ -31,6 +32,8 @@ interface Round {
   cards: Card[];
   widget: SentCards | null;
   closed: boolean;
+  /** Her own status line in the private chat with the bot: asked → taken → live → arrived. */
+  ownerRef: MessageRef | null;
 }
 
 export interface PickupOptions {
@@ -82,7 +85,7 @@ export class PickupMoment implements LensOwner {
     }
     const n = ++this.rounds;
     const recipients: Recipient[] = family.map((p) => ({ userId: roster.chatOf(p)!, name: p.name }));
-    const round: Round = { n, kid, at, board: new PickupBoard({ kid, at: at ?? 'today', place: config.daycare.name, recipients }), cards: [], widget: null, closed: false };
+    const round: Round = { n, kid, at, board: new PickupBoard({ kid, at: at ?? 'today', place: config.daycare.name, recipients }), cards: [], widget: null, closed: false, ownerRef: null };
     this.round = round;
     if (config.widgets && this.opts.widgetHtml) round.widget = await this.trySendWidgets(round, recipients);
     if (!round.widget) {
@@ -91,6 +94,8 @@ export class PickupMoment implements LensOwner {
     if (config.familyChatId != null) {
       round.cards.push({ ref: await sendText(api, config.familyChatId, this.openText(kid, at), this.openKeyboard(n)), person: null });
     }
+    const asked = [...family.map((p) => p.name), ...(config.familyChatId != null ? ['the family chat'] : [])];
+    round.ownerRef = await sendText(api, config.owner.telegramId, `Asked ${joinNames(asked)}: who picks up ${kid}${at ? ` at ${at}` : ''}? Waiting…`);
     lens.show({ kind: 'pickup', kid, at: at ?? 'today', taker: null }, this);
     this.core.log(`pickup: round ${n} to ${family.length} people${config.familyChatId != null ? ' + family group' : ''}${round.widget ? ' (widgets)' : ''}`);
     return true;
@@ -162,6 +167,7 @@ export class PickupMoment implements LensOwner {
         await editText(api, card.ref, takenText);
       }
     }
+    if (round.ownerRef) await editText(api, round.ownerRef, takenText);
     lens.show({ kind: 'pickup', kid: round.kid, at: round.at ?? 'today', taker: taker.name }, this);
     const takerPerson = roster.byTelegramId(taker.userId) ?? roster.match({ id: taker.userId, first_name: taker.name });
     this.core.log(`pickup: taken by user ${taker.userId}`);
@@ -185,6 +191,7 @@ export class PickupMoment implements LensOwner {
       if (card.person && roster.chatOf(card.person) === takerId) continue;
       await editText(api, card.ref, text);
     }
+    if (round.ownerRef) await editText(api, round.ownerRef, text);
   }
 
   async onLens(_action: LensAction): Promise<void> {

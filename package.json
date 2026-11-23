@@ -1,0 +1,29 @@
+{
+  "name": "said-and-done",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Said & Done: one phrase to the Even G2 glasses, everyone in Telegram gets their part.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.14"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "server": "node --experimental-strip-types --disable-warning=ExperimentalWarning server/src/main.ts",
+    "widget:size": "node --experimental-strip-types --disable-warning=ExperimentalWarning server/probes/widget-size.ts",
+    "probe:whoami": "node --experimental-strip-types --disable-warning=ExperimentalWarning server/probes/whoami.ts",
+    "probe:widget": "node --experimental-strip-types --disable-warning=ExperimentalWarning server/probes/widget.ts",
+    "probe:invite": "node --experimental-strip-types --disable-warning=ExperimentalWarning server/probes/invite.ts",
+    "probe:buttons": "node --experimental-strip-types --disable-warning=ExperimentalWarning server/probes/buttons.ts",
+    "probe:group": "node --experimental-strip-types --disable-warning=ExperimentalWarning server/probes/group.ts",
+    "probe:location": "node --experimental-strip-types --disable-warning=ExperimentalWarning server/probes/location.ts",
+    "probe:datetime": "node --experimental-strip-types --disable-warning=ExperimentalWarning server/probes/datetime.ts",
+    "probe:business": "node --experimental-strip-types --disable-warning=ExperimentalWarning server/probes/business.ts"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.5",
+    "typescript": "5.9.3",
+    "vitest": "5.1.0"
+  }
+}

@@ -1,0 +1,70 @@
+// HTTP for the glasses app (Even Hub WebView: needs CORS + an app.json whitelist entry)
+// and a browser preview of the Telegram widget.
+
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import type { LensView } from './lens.ts';
+import type { PickupCardState } from './pickup.ts';
+import { previewHtml } from './widget-html.ts';
+
+export interface HttpDeps {
+  widgetHtml: string;
+  getLens: () => LensView;
+  onTap?: () => Promise<LensView> | LensView;
+}
+
+/** Sample states for /widget/preview?state=… (the three states of card-C plus "done"). */
+export const PREVIEW_STATES: Record<string, { state: PickupCardState | null; viewer: { id: number; first_name: string } }> = {
+  open: { state: { v: 1, st: 'open', kid: 'Ronan', at: '4:30', place: 'Daycare', also: 'Also sent to Mike and Nanny', t: '3:05 PM' }, viewer: { id: 2, first_name: 'Grandma' } },
+  mine: { state: { v: 1, st: 'taken', kid: 'Ronan', at: '4:30', place: 'Daycare', who: 'Mike', whoId: 1, also: 'Also sent to Grandma and Nanny', t: '3:06 PM' }, viewer: { id: 1, first_name: 'Mike' } },
+  taken: { state: { v: 1, st: 'taken', kid: 'Ronan', at: '4:30', place: 'Daycare', who: 'Mike', whoId: 1, also: 'Grandma · Nanny · Mike see the same', t: '3:06 PM' }, viewer: { id: 2, first_name: 'Grandma' } },
+  live: { state: { v: 1, st: 'live', kid: 'Ronan', at: '4:30', place: 'Daycare', who: 'Mike', whoId: 1, eta: 6, prog: 0.73, also: 'Grandma · Nanny · Mike see the same', t: 'live · 4:20 PM' }, viewer: { id: 2, first_name: 'Grandma' } },
+  done: { state: { v: 1, st: 'done', kid: 'Ronan', at: '4:30', place: 'Daycare', who: 'Mike', whoId: 1, eta: 0, prog: 1, also: 'Grandma · Nanny · Mike see the same', t: 'live · 4:26 PM' }, viewer: { id: 2, first_name: 'Grandma' } },
+};
+
+const CORS = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-methods': 'GET, POST, OPTIONS',
+  'access-control-allow-headers': 'content-type',
+  'access-control-max-age': '86400',
+};
+
+function send(res: ServerResponse, status: number, body: string, type: string, extra: Record<string, string> = {}): void {
+  res.writeHead(status, { 'content-type': type, 'cache-control': 'no-store', ...extra });
+  res.end(body);
+}
+
+function json(res: ServerResponse, status: number, value: unknown, cors = false): void {
+  send(res, status, JSON.stringify(value), 'application/json; charset=utf-8', cors ? CORS : {});
+}
+
+export async function handle(req: IncomingMessage, res: ServerResponse, deps: HttpDeps): Promise<void> {
+  const url = new URL(req.url ?? '/', 'http://localhost');
+  const path = url.pathname;
+  if (path.startsWith('/glasses/') && req.method === 'OPTIONS') {
+    res.writeHead(204, CORS);
+    res.end();
+    return;
+  }
+  if (req.method === 'GET' && path === '/health') return json(res, 200, { ok: true });
+  if (req.method === 'GET' && path === '/glasses/state') return json(res, 200, deps.getLens(), true);
+  if (req.method === 'POST' && path === '/glasses/tap') {
+    if (!deps.onTap) return json(res, 404, { error: 'no tap action' }, true);
+    return json(res, 200, await deps.onTap(), true);
+  }
+  if (req.method === 'GET' && path === '/widget/card.html') return send(res, 200, deps.widgetHtml, 'text/html; charset=utf-8');
+  if (req.method === 'GET' && path === '/widget/preview') {
+    const sample = PREVIEW_STATES[url.searchParams.get('state') ?? 'open'];
+    if (!sample) return json(res, 400, { error: `state must be one of ${Object.keys(PREVIEW_STATES).join(', ')}` });
+    return send(res, 200, previewHtml(deps.widgetHtml, sample.state, sample.viewer), 'text/html; charset=utf-8');
+  }
+  return json(res, 404, { error: 'not found' });
+}
+
+export function createHttpServer(deps: HttpDeps): Server {
+  return createServer((req, res) => {
+    handle(req, res, deps).catch((err: unknown) => {
+      if (!res.headersSent) json(res, 500, { error: err instanceof Error ? err.message : 'error' });
+      else res.end();
+    });
+  });
+}

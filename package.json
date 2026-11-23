@@ -19,7 +19,8 @@
     "probe:group": "node --experimental-strip-types --disable-warning=ExperimentalWarning server/probes/group.ts",
     "probe:location": "node --experimental-strip-types --disable-warning=ExperimentalWarning server/probes/location.ts",
     "probe:datetime": "node --experimental-strip-types --disable-warning=ExperimentalWarning server/probes/datetime.ts",
-    "probe:business": "node --experimental-strip-types --disable-warning=ExperimentalWarning server/probes/business.ts"
+    "probe:business": "node --experimental-strip-types --disable-warning=ExperimentalWarning server/probes/business.ts",
+    "demo:day": "node --experimental-strip-types --disable-warning=ExperimentalWarning server/demo/day.ts"
   },
   "devDependencies": {
     "@types/node": "22.20.5",

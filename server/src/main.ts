@@ -1,59 +1,80 @@
-// npm run server [-- --no-bot] [--target lat,lon]
-// Day-1 skeleton: HTTP for the glasses app and the widget preview, plus the bot on long polling.
-// It greets people who join and turns live location into lens lines; the five moments of the
-// day are built on top of the probes (server/src/probes) once they pass live.
+// npm run server -- --config said-and-done.config.json   bot on long polling + HTTP for the glasses
+// npm run server -- --no-bot                              HTTP only, idle lens
+// npm run server -- --demo [--every 4]                    HTTP only, the lens cycles through the demo day
+//
+// One long-polling loop hands every update to the day (server/src/core/day.ts).
+// Logs carry ids, types and sizes only, never message text.
 
 import { parseArgs } from 'node:util';
+import { loadConfig } from './config.ts';
+import { systemClock } from './core/clock.ts';
+import { SaidAndDone } from './core/day.ts';
+import { LensHub } from './core/lens-hub.ts';
+import { RulePlanner } from './core/planner.ts';
+import { Roster } from './core/roster.ts';
+import { runDemoDay } from './demo/day.ts';
 import { createHttpServer } from './http.ts';
-import { lensView, type LensView } from './lens.ts';
-import { parseLatLon } from './geo.ts';
-import { poll } from './poller.ts';
-import { createBotApi, type TgBotFullInfo } from './telegram.ts';
+import { poll, type UpdateType } from './poller.ts';
+import { createBotApi } from './telegram.ts';
 import { getBotToken } from './vault.ts';
 import { assertWidgetFits, loadWidgetHtml } from './widget-html.ts';
-import { handleJoinUpdate } from './probes/invite.ts';
-import { LocationTracker } from './probes/location.ts';
-import { summarizeBusiness } from './probes/business.ts';
 
 const { values } = parseArgs({
-  options: { 'no-bot': { type: 'boolean', default: false }, port: { type: 'string', default: process.env.PORT ?? '8787' }, target: { type: 'string' } },
+  options: {
+    'no-bot': { type: 'boolean', default: false },
+    demo: { type: 'boolean', default: false },
+    every: { type: 'string', default: '4' },
+    port: { type: 'string', default: process.env.PORT ?? '8787' },
+    config: { type: 'string' },
+  },
 });
 
+const log = (line: string) => console.log(`${new Date().toISOString()} ${line}`);
 const widgetHtml = loadWidgetHtml();
 assertWidgetFits(widgetHtml);
-
-let lens: LensView = lensView(['Said & Done', 'Say one phrase —', 'everyone gets their part'], null);
-const server = createHttpServer({ widgetHtml, getLens: () => lens });
+const lens = new LensHub(systemClock);
+const server = createHttpServer({ widgetHtml, lens });
 const port = Number(values.port);
-server.listen(port, () => console.log(`http on :${port} — /glasses/state, /widget/preview?state=open|mine|taken|live|done`));
+server.listen(port, () => log(`http on :${port} — /lens/state, /lens/stream, POST /lens/tap, /widget/preview`));
 
-if (!values['no-bot']) {
+const stop = new AbortController();
+process.once('SIGINT', () => {
+  stop.abort();
+  server.close();
+});
+
+if (values.demo) {
+  const { frames } = await runDemoDay();
+  let i = 0;
+  const show = () => {
+    lens.show(frames[i % frames.length]!.frame, null);
+    i += 1;
+  };
+  show();
+  const timer = setInterval(show, Math.max(1, Number(values.every)) * 1000);
+  stop.signal.addEventListener('abort', () => clearInterval(timer));
+  log(`demo: cycling ${frames.length} frames every ${values.every} s`);
+} else if (!values['no-bot']) {
   let token = '';
   try {
+    if (!values.config) throw new Error('--config <file> is required for the bot (see said-and-done.example.json)');
+    const cfg = loadConfig(values.config);
     token = await getBotToken();
     const api = createBotApi({ token });
-    const me = await api.call<TgBotFullInfo>('getMe');
-    const tracker = values.target ? new LocationTracker(parseLatLon(values.target)) : null;
-    console.log(`bot @${me.username ?? me.id} polling…`);
-    const stop = new AbortController();
-    process.once('SIGINT', () => {
-      stop.abort();
-      server.close();
-    });
+    const app = new SaidAndDone(
+      { api, clock: systemClock, planner: new RulePlanner(), roster: new Roster(cfg.people), lens, config: cfg.day, log },
+      { kids: cfg.kids, widgetHtml: () => widgetHtml },
+    );
+    const ticker = setInterval(() => void app.tick().catch((err: unknown) => log(`tick failed: ${err instanceof Error ? err.message : 'error'}`)), 30_000);
+    stop.signal.addEventListener('abort', () => clearInterval(ticker));
+    const allowed: UpdateType[] = ['message', 'edited_message', 'callback_query', 'business_connection', 'business_message', 'edited_business_message', 'deleted_business_messages'];
+    if (cfg.day.widgets) allowed.push('widget_query');
+    log('bot polling…');
     await poll(api, {
-      allowedUpdates: ['message', 'edited_message', 'callback_query', 'widget_query', 'business_connection', 'business_message'],
+      allowedUpdates: allowed,
       signal: stop.signal,
-      onUpdate: async (u) => {
-        const join = await handleJoinUpdate(api, u, me.username ?? '', true);
-        if (join) return console.log(api.redact(join));
-        const loc = tracker?.handle(u);
-        if (loc) {
-          lens = lensView(loc.lens, null);
-          return console.log(loc.line);
-        }
-        const biz = summarizeBusiness(u);
-        if (biz) console.log(biz);
-      },
+      onUpdate: (u) => app.handleUpdate(u),
+      onError: (err, u) => log(api.redact(`update ${u.update_id} failed: ${err instanceof Error ? err.message : String(err)}`)),
     });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);

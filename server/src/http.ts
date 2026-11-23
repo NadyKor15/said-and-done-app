@@ -1,15 +1,21 @@
-// HTTP for the glasses app (Even Hub WebView: needs CORS + an app.json whitelist entry)
+// HTTP for the glasses app (Even Hub WebView: needs CORS and an app.json whitelist entry)
 // and a browser preview of the Telegram widget.
+//   GET  /lens/state   current frame + layout (JSON)
+//   GET  /lens/stream  the same as Server-Sent Events, one event per change
+//   POST /lens/tap     {"action":"click"|"up"|"down"} → the new state
 
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import type { LensView } from './lens.ts';
+import { LENS_ACTIONS, type LensAction, type LensHub, type LensState } from './core/lens-hub.ts';
 import type { PickupCardState } from './pickup.ts';
 import { previewHtml } from './widget-html.ts';
 
 export interface HttpDeps {
   widgetHtml: string;
-  getLens: () => LensView;
-  onTap?: () => Promise<LensView> | LensView;
+  lens: LensHub;
+  /** If set, /lens/* needs header "x-lens-key" or "?key=" with this value. */
+  lensKey?: string;
+  /** SSE keep-alive comment interval (ms). */
+  heartbeatMs?: number;
 }
 
 /** Sample states for /widget/preview?state=… (the three states of card-C plus "done"). */
@@ -24,9 +30,11 @@ export const PREVIEW_STATES: Record<string, { state: PickupCardState | null; vie
 const CORS = {
   'access-control-allow-origin': '*',
   'access-control-allow-methods': 'GET, POST, OPTIONS',
-  'access-control-allow-headers': 'content-type',
+  'access-control-allow-headers': 'content-type, x-lens-key',
   'access-control-max-age': '86400',
 };
+
+const MAX_BODY = 1024;
 
 function send(res: ServerResponse, status: number, body: string, type: string, extra: Record<string, string> = {}): void {
   res.writeHead(status, { 'content-type': type, 'cache-control': 'no-store', ...extra });
@@ -37,20 +45,59 @@ function json(res: ServerResponse, status: number, value: unknown, cors = false)
   send(res, status, JSON.stringify(value), 'application/json; charset=utf-8', cors ? CORS : {});
 }
 
+async function readBody(req: IncomingMessage): Promise<string> {
+  let body = '';
+  for await (const chunk of req) {
+    body += chunk;
+    if (body.length > MAX_BODY) throw new Error('body too large');
+  }
+  return body;
+}
+
+export function parseTap(body: string): LensAction | null {
+  if (!body.trim()) return 'click';
+  try {
+    const action = (JSON.parse(body) as { action?: unknown }).action;
+    return LENS_ACTIONS.includes(action as LensAction) ? (action as LensAction) : null;
+  } catch {
+    return null;
+  }
+}
+
+function sse(res: ServerResponse, state: LensState): void {
+  res.write(`id: ${state.seq}\nevent: frame\ndata: ${JSON.stringify(state)}\n\n`);
+}
+
 export async function handle(req: IncomingMessage, res: ServerResponse, deps: HttpDeps): Promise<void> {
   const url = new URL(req.url ?? '/', 'http://localhost');
   const path = url.pathname;
-  if (path.startsWith('/glasses/') && req.method === 'OPTIONS') {
-    res.writeHead(204, CORS);
-    res.end();
-    return;
+  if (path.startsWith('/lens/')) {
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204, CORS);
+      res.end();
+      return;
+    }
+    if (deps.lensKey && (req.headers['x-lens-key'] ?? url.searchParams.get('key')) !== deps.lensKey) return json(res, 401, { error: 'lens key required' }, true);
+    if (req.method === 'GET' && path === '/lens/state') return json(res, 200, deps.lens.state(), true);
+    if (req.method === 'GET' && path === '/lens/stream') {
+      res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive', ...CORS });
+      sse(res, deps.lens.state());
+      const off = deps.lens.subscribe((s) => sse(res, s));
+      const beat = setInterval(() => res.write(': keep-alive\n\n'), deps.heartbeatMs ?? 15_000);
+      req.on('close', () => {
+        off();
+        clearInterval(beat);
+      });
+      return;
+    }
+    if (req.method === 'POST' && path === '/lens/tap') {
+      const action = parseTap(await readBody(req));
+      if (!action) return json(res, 400, { error: 'action must be click, up or down' }, true);
+      return json(res, 200, await deps.lens.act(action), true);
+    }
+    return json(res, 404, { error: 'not found' }, true);
   }
   if (req.method === 'GET' && path === '/health') return json(res, 200, { ok: true });
-  if (req.method === 'GET' && path === '/glasses/state') return json(res, 200, deps.getLens(), true);
-  if (req.method === 'POST' && path === '/glasses/tap') {
-    if (!deps.onTap) return json(res, 404, { error: 'no tap action' }, true);
-    return json(res, 200, await deps.onTap(), true);
-  }
   if (req.method === 'GET' && path === '/widget/card.html') return send(res, 200, deps.widgetHtml, 'text/html; charset=utf-8');
   if (req.method === 'GET' && path === '/widget/preview') {
     const sample = PREVIEW_STATES[url.searchParams.get('state') ?? 'open'];

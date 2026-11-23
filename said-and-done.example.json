@@ -1,0 +1,19 @@
+{
+  "owner": { "telegramId": 1001, "name": "Nadya" },
+  "timeZone": "America/New_York",
+  "teamChatId": -1001234567890,
+  "familyChatId": null,
+  "daycare": { "name": "Daycare", "lat": 25.7743, "lon": -80.1937, "radiusM": 80 },
+  "urgent": { "people": [], "words": ["urgent", "срочно", "asap", "emergency"] },
+  "quietReply": "I'm in a meeting and will reply a bit later. If it's urgent, start your message with URGENT.",
+  "widgets": false,
+  "lostAfterMin": 5,
+  "kids": [{ "name": "Ronan", "aliases": ["Ронан", "Ронана"] }],
+  "people": [
+    { "key": "oleg", "name": "Oleg", "circle": "team", "aliases": ["Олег", "Олегу"], "startCode": "oleg-x1" },
+    { "key": "anya", "name": "Anya", "circle": "team", "aliases": ["Аня", "Ане"], "startCode": "anya-x2" },
+    { "key": "mike", "name": "Mike", "circle": "family", "aliases": ["Майк", "Майку"], "startCode": "mike-x3" },
+    { "key": "grandma", "name": "Grandma", "circle": "family", "aliases": ["Бабушка"], "startCode": "grandma-x4" },
+    { "key": "nanny", "name": "Nanny", "circle": "family", "aliases": ["Няня"], "startCode": "nanny-x5" }
+  ]
+}

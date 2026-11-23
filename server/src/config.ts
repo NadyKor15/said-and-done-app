@@ -1,0 +1,50 @@
+// The day's settings and people, from a local JSON file (said-and-done.config.json, not in git:
+// it holds real Telegram ids). said-and-done.example.json shows the shape with made-up ids.
+
+import { readFileSync } from 'node:fs';
+import type { DayConfig } from './core/context.ts';
+import type { KidConfig } from './core/day.ts';
+import type { PersonConfig } from './core/roster.ts';
+
+export interface AppConfig {
+  day: DayConfig;
+  people: PersonConfig[];
+  kids: KidConfig[];
+}
+
+function need(cond: unknown, what: string): asserts cond {
+  if (!cond) throw new Error(`config: ${what}`);
+}
+
+export function parseConfig(raw: unknown): AppConfig {
+  need(raw && typeof raw === 'object', 'must be a JSON object');
+  const c = raw as Record<string, any>;
+  need(Number.isInteger(c.owner?.telegramId) && typeof c.owner?.name === 'string', 'owner.telegramId and owner.name are required');
+  need(typeof c.timeZone === 'string' && c.timeZone, 'timeZone is required');
+  need(c.teamChatId === null || Number.isInteger(c.teamChatId), 'teamChatId must be a chat id or null');
+  need(c.familyChatId == null || Number.isInteger(c.familyChatId), 'familyChatId must be a chat id or null');
+  const d = c.daycare ?? {};
+  need(typeof d.name === 'string' && Number.isFinite(d.lat) && Number.isFinite(d.lon), 'daycare {name, lat, lon} is required');
+  need(Array.isArray(c.people), 'people must be a list');
+  for (const p of c.people) need(typeof p?.key === 'string' && typeof p?.name === 'string' && (p.circle === 'team' || p.circle === 'family'), 'each person needs key, name and circle team|family');
+  new Intl.DateTimeFormat('en-US', { timeZone: c.timeZone }); // throws on an unknown zone
+  return {
+    day: {
+      owner: { telegramId: c.owner.telegramId, name: c.owner.name },
+      timeZone: c.timeZone,
+      teamChatId: c.teamChatId,
+      familyChatId: c.familyChatId ?? null,
+      daycare: { name: d.name, lat: d.lat, lon: d.lon, radiusM: Number.isFinite(d.radiusM) ? d.radiusM : 80 },
+      urgent: { people: c.urgent?.people ?? [], words: c.urgent?.words ?? ['urgent', 'срочно'] },
+      quietReply: typeof c.quietReply === 'string' && c.quietReply ? c.quietReply : "I'm in a meeting and will reply a bit later. If it's urgent, start your message with URGENT.",
+      widgets: c.widgets === true,
+      lostAfterMin: Number.isFinite(c.lostAfterMin) ? c.lostAfterMin : 5,
+    },
+    people: c.people as PersonConfig[],
+    kids: Array.isArray(c.kids) ? (c.kids as KidConfig[]) : [],
+  };
+}
+
+export function loadConfig(path: string | URL): AppConfig {
+  return parseConfig(JSON.parse(readFileSync(path, 'utf8')));
+}

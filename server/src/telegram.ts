@@ -142,6 +142,7 @@ export interface TgMessage {
   text?: string;
   entities?: TgMessageEntity[];
   location?: TgLocation;
+  voice?: { file_id: string; duration: number; mime_type?: string };
   widget?: TgWidget;
   business_connection_id?: string;
   receiver_user?: TgUser;

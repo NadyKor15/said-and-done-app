@@ -122,7 +122,8 @@ export class SaidAndDone {
     if (u.business_message) return this.onBusinessMessage(u.business_message);
     if (u.edited_business_message || u.deleted_business_messages) return;
     const fix = locationFix(u);
-    if (fix) {
+    const herPin = fix && !fix.live && !fix.edited && fix.userId === this.core.config.owner.telegramId;
+    if (fix && !herPin) {
       await this.approach.onFix(fix);
       return;
     }
@@ -161,6 +162,15 @@ export class SaidAndDone {
     if (m.from.id === config.owner.telegramId) {
       if (m.text?.startsWith('/start')) {
         await sendText(api, m.chat.id, 'Hi! Type or say what needs doing. "Everyone: …", "Oleg: …", "Quiet until 4", "Who picks up Ronan at 4:30?"');
+        return;
+      }
+      // A pin she sends (not a live location) becomes the pickup place: "this is the daycare".
+      if (m.location && !m.location.live_period) {
+        const place = config.daycare;
+        place.lat = m.location.latitude;
+        place.lon = m.location.longitude;
+        await sendText(api, m.chat.id, `${place.name} is here now ✓ Arrival counts within ${place.radiusM} m.`);
+        this.core.log(`place: ${place.name} set from her pin`);
         return;
       }
       if (m.voice) {

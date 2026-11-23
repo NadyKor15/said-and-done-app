@@ -13,6 +13,17 @@ describe('her words pick the moment', () => {
     expect(await s.app.say('Oleg: send the invoice')).toBe('assign');
   });
 
+  it('a pin from her sets the pickup place; a live location from her or a pin from someone else does not', async () => {
+    const s = await setup();
+    const before = { ...s.app.core.config.daycare };
+    await s.app.handleUpdate(s.f.liveStart(OWNER, 1, 2).update);
+    await s.app.handleUpdate(s.f.pin(USERS.Mike!, 3, 4));
+    expect(s.app.core.config.daycare).toEqual(before);
+    await s.app.handleUpdate(s.f.pin(OWNER, 25.71, -80.29));
+    expect(s.app.core.config.daycare).toMatchObject({ lat: 25.71, lon: -80.29, name: before.name, radiusM: before.radiusM });
+    expect(s.api.last(OWNER.id)!.text).toBe(`${before.name} is here now ✓ Arrival counts within ${before.radiusM} m.`);
+  });
+
   it('pickup phrases in English and Russian', () => {
     const kids = [{ name: 'Ronan', aliases: ['Ронан', 'Ронана'] }];
     expect(parsePickup('Who picks up Ronan at 4:30?', kids)).toEqual({ kid: 'Ronan', at: '4:30' });

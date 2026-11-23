@@ -68,6 +68,11 @@ export class UpdateFactory {
   }
 
   /** First point of a live location; returns the update and the message id for later moves. */
+  /** A one-off pin (no live_period). */
+  pin(from: TgUser, lat: number, lon: number): TgUpdate {
+    return this.wrap({ message: { message_id: this.nextMessage++, date: this.date, chat: this.privateChat(from), from, location: { latitude: lat, longitude: lon } } });
+  }
+
   liveStart(from: TgUser, lat: number, lon: number): { update: TgUpdate; messageId: number } {
     const messageId = this.nextMessage++;
     const update = this.wrap({ message: { message_id: messageId, date: this.date, chat: this.privateChat(from), from, location: { latitude: lat, longitude: lon, live_period: 3600 } } });

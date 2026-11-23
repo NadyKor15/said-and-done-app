@@ -1,0 +1,16 @@
+{
+  "package_id": "com.nadykor15.saidanddone",
+  "edition": "202601",
+  "name": "Said & Done",
+  "version": "0.1.0",
+  "min_sdk_version": "0.0.16",
+  "entrypoint": "index.html",
+  "permissions": [
+    {
+      "name": "network",
+      "desc": "Reads the short lines to show from the Said & Done server and sends taps back to it.",
+      "whitelist": ["http://localhost:8787"]
+    }
+  ],
+  "supported_languages": ["en"]
+}

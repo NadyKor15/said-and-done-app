@@ -1,0 +1,97 @@
+// The glasses app's pure parts: the contract with the server, the draw plan, SDK fields, pixels.
+
+import { describe, expect, it } from 'vitest';
+import { FakeClock } from '../server/src/core/clock.ts';
+import { LensHub } from '../server/src/core/lens-hub.ts';
+import { ICON_SIZE, layoutFrame } from '../server/src/core/lens.ts';
+import { imageContainer, parseLensState, planDraw, textContainer, WAITING } from '../glasses/src/display.ts';
+import { ICONS } from '../glasses/src/icons.ts';
+import { rasterize, rasterToRows } from '../glasses/src/raster.ts';
+import { runDemoDay } from '../server/src/demo/day.ts';
+
+describe('server → glasses contract', () => {
+  it('every frame of the demo day parses on the glasses side', async () => {
+    const { frames } = await runDemoDay();
+    const hub = new LensHub(new FakeClock('2026-11-24T14:30:00Z'));
+    for (const f of frames) {
+      hub.show(f.frame, null);
+      const wire = JSON.parse(JSON.stringify(hub.state()));
+      const parsed = parseLensState(wire);
+      expect(parsed, f.kind).not.toBeNull();
+      expect(parsed!.layout.texts.map((t) => t.text)).toEqual(wire.layout.texts.map((t: { text: string }) => t.text));
+    }
+  });
+
+  it('rejects anything else', () => {
+    expect(parseLensState(null)).toBeNull();
+    expect(parseLensState({ seq: 1, layout: { texts: [], images: [] } })).toBeNull(); // no capture container
+    expect(parseLensState({ seq: 1, layout: { texts: [{ id: 1, name: 'a', x: 0, y: 0, w: 1, h: 1, text: 2, capture: true }], images: [] } })).toBeNull();
+    const good = { seq: 1, layout: { texts: [{ id: 1, name: 'a', x: 0, y: 0, w: 1, h: 1, text: 'x', capture: true }], images: [{ id: 2, name: 'i', x: 0, y: 0, w: 20, h: 20, image: { kind: 'icon', icon: 'rocket' } }] } };
+    expect(parseLensState(good)).toBeNull();
+  });
+});
+
+describe('draw plan', () => {
+  const team = (acked: number) => layoutFrame({ kind: 'team', acked, expected: 10, lines: ['Anya: silent'], tap: 'tap: remind Anya' });
+
+  it('create first, upgrade only what changed, rebuild when containers change, nothing when equal', () => {
+    expect(planDraw(null, WAITING.layout)).toEqual({ kind: 'create', layout: WAITING.layout });
+    const up = planDraw(team(7), team(8));
+    expect(up.kind).toBe('upgrade');
+    if (up.kind !== 'upgrade') return;
+    expect(up.texts.map((t) => t.text)).toEqual(['Team: 8 of 10 got it', '8/10']);
+    expect(up.images.map((i) => i.image)).toEqual([{ kind: 'blocks', filled: 8, total: 10 }]);
+    expect(planDraw(team(8), team(8))).toEqual({ kind: 'none' });
+    expect(planDraw(team(8), layoutFrame({ kind: 'quiet', urgent: null })).kind).toBe('rebuild');
+    // the selected option moves from a text box to an image box: containers change → rebuild
+    const d = (selected: number) => layoutFrame({ kind: 'decision', from: 'Oleg', summary: 's', options: ['Yes', 'No', '3%'], selected });
+    expect(planDraw(d(1), d(2)).kind).toBe('rebuild');
+  });
+
+  it('SDK fields: borders for options, dim text, exactly one capture container', () => {
+    const d = layoutFrame({ kind: 'decision', from: 'Oleg', summary: 's', options: ['Yes', 'No', '3%'], selected: 2 });
+    expect(textContainer(d.texts[2]!)).toEqual({
+      xPosition: 26, yPosition: 164, width: 110, height: 54, borderWidth: 4, borderColor: 15, borderRadius: 0, paddingLength: 6,
+      containerID: d.texts[2]!.id, containerName: 'option1', content: ' Yes', isEventCapture: 0,
+    });
+    expect(textContainer(d.texts[0]!).isEventCapture).toBe(1);
+    expect(textContainer(layoutFrame({ kind: 'quiet', urgent: null }).texts[0]!)).toMatchObject({ content: 'quiet mode', textColor: 2 });
+    expect(imageContainer(d.images[0]!)).toEqual({ xPosition: 26, yPosition: 22, width: 62, height: 56, containerID: d.images[0]!.id, containerName: 'icon-chat' });
+  });
+});
+
+describe('pixels (raw Gray8)', () => {
+  it('icons: sizes agree between server and glasses, and match the mock', () => {
+    for (const [name, size] of Object.entries(ICON_SIZE)) {
+      const icon = ICONS[name as keyof typeof ICONS];
+      expect([icon.width, icon.height], name).toEqual([size.w, size.h]);
+      expect(icon.rows).toHaveLength(size.h / 2);
+      const px = rasterize({ kind: 'icon', icon: name as 'team' }, size.w, size.h);
+      expect(px.length).toBe(size.w * size.h);
+      const lit = px.reduce((n, v) => n + (v ? 1 : 0), 0);
+      expect(lit).toBe(icon.rows.join('').split('#').length * 4 - 4);
+    }
+  });
+
+  it('the 9:30 blocks: 8 full blocks and 2 low bars inside 285 x 26', () => {
+    const rows = rasterToRows(rasterize({ kind: 'blocks', filled: 8, total: 10 }, 285, 26), 285);
+    expect(rows).toHaveLength(26);
+    const top = rows[0]!;
+    expect(top.match(/#+/g)!.map((r) => r.length)).toEqual(Array(8).fill(24));
+    expect(rows[25]!.match(/#+/g)!.length).toBe(10);
+  });
+
+  it('the selected "3%" is the mock’s knocked-out pixels (lens-A.html, 3 px per font pixel)', () => {
+    const w = 112;
+    const h = 54;
+    const px = rasterize({ kind: 'inverted', label: '3%' }, w, h);
+    // Holes of the "3% (selected)" path in docs/ui/2026-11-23-image-first-day/html/lens-A.html (box 112 x 54).
+    const holes = [
+      [39, 15], [42, 15], [45, 15], [48, 15], [51, 15], [48, 18], [45, 21], [48, 24], [48, 27], [51, 30], [39, 33], [51, 33], [42, 36], [45, 36], [48, 36],
+      [57, 15], [60, 15], [57, 18], [60, 18], [69, 18], [66, 21], [63, 24], [63, 27], [60, 30], [57, 33], [66, 33], [69, 33], [66, 36], [69, 36],
+    ];
+    for (const [x, y] of holes) expect(px[y! * w + x!], `hole at ${x},${y}`).toBe(0);
+    const off = px.reduce((n, v) => n + (v ? 0 : 1), 0);
+    expect(off).toBe(holes.length * 9);
+  });
+});

@@ -1,10 +1,14 @@
 {
   "compilerOptions": {
     "target": "ES2023",
-    "lib": ["ES2023"],
+    "lib": [
+      "ES2023"
+    ],
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
-    "types": ["node"],
+    "types": [
+      "node"
+    ],
     "strict": true,
     "noEmit": true,
     "allowImportingTsExtensions": true,
@@ -15,5 +19,13 @@
     "noFallthroughCasesInSwitch": true,
     "skipLibCheck": true
   },
-  "include": ["server", "tests", "glasses/src/display.ts", "vitest.config.ts"]
+  "include": [
+    "server",
+    "tests",
+    "glasses/src/display.ts",
+    "glasses/src/raster.ts",
+    "glasses/src/icons.ts",
+    "glasses/src/font.ts",
+    "vitest.config.ts"
+  ]
 }

@@ -13,7 +13,7 @@ import {
   TextContainerProperty,
   TextContainerUpgrade,
 } from '@evenrealities/even_hub_sdk'
-import { POLL_MS, WAITING, deviceText, imageContainer, parseLensState, planDraw, textContainer, type ImageBox, type LensAction, type LensLayout, type LensState } from './display.ts'
+import { POLL_MS, WAITING, deviceText, imageContainer, parseLensState, planDraw, textContainer, textLevels, type ImageBox, type LensAction, type LensLayout, type LensState } from './display.ts'
 import { rasterize } from './raster.ts'
 
 // The origin must also be in app.json → permissions → network → whitelist.
@@ -26,9 +26,10 @@ let lastSeq = -Infinity
 let queue: Promise<void> = Promise.resolve()
 
 function page(layout: LensLayout) {
+  const levels = textLevels(layout)
   return {
     containerTotalNum: layout.texts.length + layout.images.length,
-    textObject: layout.texts.map((t) => new TextContainerProperty(textContainer(t))),
+    textObject: layout.texts.map((t) => new TextContainerProperty(textContainer(t, levels.get(t.id)))),
     imageObject: layout.images.map((i) => new ImageContainerProperty(imageContainer(i))),
   }
 }

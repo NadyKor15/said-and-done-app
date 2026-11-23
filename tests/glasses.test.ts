@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { FakeClock } from '../server/src/core/clock.ts';
 import { LensHub } from '../server/src/core/lens-hub.ts';
 import { ICON_SIZE, layoutFrame } from '../server/src/core/lens.ts';
-import { deviceText, imageContainer, parseLensState, planDraw, textContainer, WAITING } from '../glasses/src/display.ts';
+import { DIM_TEXT, deviceText, imageContainer, MAIN_TEXT, parseLensState, planDraw, sameShape, textContainer, textLevels, WAITING } from '../glasses/src/display.ts';
 import { ICONS } from '../glasses/src/icons.ts';
-import { rasterize, rasterToRows } from '../glasses/src/raster.ts';
+import { ON, rasterize, rasterToRows } from '../glasses/src/raster.ts';
 import { runDemoDay } from '../server/src/demo/day.ts';
 
 describe('server → glasses contract', () => {
@@ -54,7 +54,7 @@ describe('draw plan', () => {
     const d = layoutFrame({ kind: 'decision', from: 'Oleg', summary: 's', options: ['Yes', 'No', '3%'], selected: 2 });
     expect(textContainer(d.texts[0]!)).toEqual({
       xPosition: 115, yPosition: 31, width: 457, height: 40, borderWidth: 0, borderColor: 0, borderRadius: 0, paddingLength: 0,
-      containerID: d.texts[0]!.id, containerName: 'header', content: 'Oleg is waiting', isEventCapture: 1,
+      containerID: d.texts[0]!.id, containerName: 'header', content: 'Oleg is waiting', isEventCapture: 1, textColor: MAIN_TEXT,
     });
     expect(textContainer(d.texts[1]!).isEventCapture).toBe(0);
     expect(textContainer({ id: 9, name: 'b', x: 0, y: 0, w: 100, h: 40, text: 'x', border: 4, padding: 6 })).toMatchObject({ borderWidth: 4, borderColor: 15, paddingLength: 6 });
@@ -101,6 +101,24 @@ describe('pixels (raw Gray8)', () => {
     expect(off).toBe(holes.length * 9);
   });
 
+  it('brightness "2 · softer": one main line per frame, the rest dimmer, pixels at about 60 %', () => {
+    const team = layoutFrame({ kind: 'team', acked: 8, expected: 10, lines: ['Oleg took the call', 'Anya: silent'], tap: 'remind Anya' });
+    const tl = textLevels(team);
+    expect(tl.get(team.texts[0]!.id)).toBe(MAIN_TEXT);
+    for (const t of team.texts.slice(1)) expect(tl.get(t.id), t.name).toBe(DIM_TEXT);
+    // pickup: the question is dim, so the answer is the main line
+    const pickup = layoutFrame({ kind: 'pickup', kid: 'Ronan', at: '4:30', taker: 'Mike' });
+    const pl = textLevels(pickup);
+    expect(pickup.texts[0]!.dim).toBe(true);
+    expect(pl.get(pickup.texts[0]!.id)).toBe(DIM_TEXT);
+    expect(pl.get(pickup.texts[1]!.id)).toBe(MAIN_TEXT);
+    // a different main line means different containers: rebuild, not an upgrade that keeps old brightness
+    const swapped = { ...pickup, texts: pickup.texts.map((t, i) => ({ ...t, dim: i === 1 })) };
+    expect(sameShape(pickup, swapped)).toBe(false);
+    expect(Math.max(...rasterize({ kind: 'icon', icon: 'car' }, 80, 56))).toBe(ON);
+    expect(ON).toBeLessThan(255);
+  });
+
   it('an unselected option is a 4 px frame with the same letters lit, centred', () => {
     const w = 110;
     const h = 54;
@@ -111,7 +129,7 @@ describe('pixels (raw Gray8)', () => {
     expect(rows[3]).toBe('#'.repeat(w));
     expect(rows[4]!.startsWith('####.') && rows[4]!.endsWith('.####')).toBe(true);
     // inside the frame, lit letters of one are exactly the holes of the other
-    for (let y = 4; y < h - 4; y++) for (let x = 4; x < w - 4; x++) expect(off[y * w + x] === 255, `${x},${y}`).toBe(on[y * w + x] === 0);
+    for (let y = 4; y < h - 4; y++) for (let x = 4; x < w - 4; x++) expect(off[y * w + x] === ON, `${x},${y}`).toBe(on[y * w + x] === 0);
     const letters = rows.slice(4, h - 4).map((r) => r.slice(4, w - 4)).join('');
     const firstLit = Math.min(...rows.slice(4, h - 4).map((r) => r.slice(4, w - 4).indexOf('#')).filter((i) => i >= 0)) + 4;
     const lastLit = Math.max(...rows.slice(4, h - 4).map((r) => r.slice(4, w - 4).lastIndexOf('#'))) + 4;

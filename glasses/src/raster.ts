@@ -1,11 +1,12 @@
 // Pixels for image containers, as raw Gray8 (one byte per pixel, 0 = off, 255 = brightest).
-// The glasses show 16 levels of green; we only use on and off, like the pixel art of the mock.
+// The glasses show 16 levels of green; we use one lit level and off, like the pixel art of the mock.
 
 import { GLYPH_ADVANCE, GLYPH_COLS, GLYPHS } from './font.ts';
 import { ICONS } from './icons.ts';
 import type { ImageRef } from './display.ts';
 
-export const ON = 255;
+/** Lit pixel: about 60 % of full (level 9 of 15) — Nadya's "2 · softer" choice, 23.11. */
+export const ON = 153;
 export const ICON_CELL = 2;
 export const LABEL_SCALE = 3;
 const CAP_ROWS = 8;

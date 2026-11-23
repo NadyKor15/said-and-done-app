@@ -44,8 +44,24 @@ export interface LensState {
 }
 
 export const POLL_MS = 3000;
-/** Text brightness for dim lines (SDK textColor 0-4; the mock uses green level 8 of 15). */
+/**
+ * Text brightness (SDK textColor 0-4, device default 4). Nadya's choice 23.11 ("2 · softer"):
+ * the one main line of a frame a bit below full, every other line dimmer.
+ */
+export const MAIN_TEXT = 3;
 export const DIM_TEXT = 2;
+
+/** Brightness of each text box: the first box not marked dim is the main line, the rest are dim. */
+export function textLevels(layout: LensLayout): Map<number, number> {
+  const levels = new Map<number, number>();
+  let mainTaken = false;
+  for (const t of layout.texts) {
+    const main = !mainTaken && !t.dim;
+    if (main) mainTaken = true;
+    levels.set(t.id, main ? MAIN_TEXT : DIM_TEXT);
+  }
+  return levels;
+}
 export const OPTION_BORDER_COLOR = 15;
 
 export const WAITING: LensState = {
@@ -99,11 +115,13 @@ export function parseLensState(value: unknown): LensState | null {
 
 /** Same containers in the same places (content may differ). */
 export function sameShape(a: LensLayout, b: LensLayout): boolean {
-  const key = (l: LensLayout) =>
-    JSON.stringify([
-      l.texts.map((t) => [t.id, t.name, t.x, t.y, t.w, t.h, t.border ?? 0, t.padding ?? 0, Boolean(t.capture), Boolean(t.dim)]),
+  const key = (l: LensLayout) => {
+    const levels = textLevels(l);
+    return JSON.stringify([
+      l.texts.map((t) => [t.id, t.name, t.x, t.y, t.w, t.h, t.border ?? 0, t.padding ?? 0, Boolean(t.capture), levels.get(t.id)]),
       l.images.map((i) => [i.id, i.name, i.x, i.y, i.w, i.h]),
     ]);
+  };
   return key(a) === key(b);
 }
 
@@ -130,8 +148,8 @@ export function deviceText(text: string): string {
   return [...text].map((ch) => DEVICE_GLYPHS[ch] ?? ch).join('');
 }
 
-/** Fields of the SDK TextContainerProperty for one text box. */
-export function textContainer(t: TextBox) {
+/** Fields of the SDK TextContainerProperty for one text box (level from textLevels). */
+export function textContainer(t: TextBox, level: number = t.dim ? DIM_TEXT : MAIN_TEXT) {
   return {
     xPosition: t.x,
     yPosition: t.y,
@@ -145,7 +163,7 @@ export function textContainer(t: TextBox) {
     containerName: t.name,
     content: deviceText(t.text),
     isEventCapture: t.capture ? 1 : 0,
-    ...(t.dim ? { textColor: DIM_TEXT } : {}),
+    textColor: level,
   };
 }
 

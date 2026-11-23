@@ -15,6 +15,7 @@ import { Roster } from './core/roster.ts';
 import { runDemoDay } from './demo/day.ts';
 import { createHttpServer } from './http.ts';
 import { poll, type UpdateType } from './poller.ts';
+import { createLocalStt } from './stt-local.ts';
 import { createBotApi } from './telegram.ts';
 import { getBotToken } from './vault.ts';
 import { assertWidgetFits, loadWidgetHtml } from './widget-html.ts';
@@ -26,6 +27,8 @@ const { values } = parseArgs({
     every: { type: 'string', default: '4' },
     port: { type: 'string', default: process.env.PORT ?? '8787' },
     config: { type: 'string' },
+    /** "local" = voice notes through the on-device `stt-local` command; omitted = voice notes are refused politely. */
+    stt: { type: 'string' },
   },
 });
 
@@ -61,10 +64,13 @@ if (values.demo) {
     const cfg = loadConfig(values.config);
     token = await getBotToken();
     const api = createBotApi({ token });
+    if (values.stt !== undefined && values.stt !== 'local') throw new Error('--stt accepts only "local"');
+    const stt = values.stt === 'local' ? createLocalStt({ api, token }) : undefined;
     const app = new SaidAndDone(
       { api, clock: systemClock, planner: new RulePlanner(), roster: new Roster(cfg.people), lens, config: cfg.day, log },
-      { kids: cfg.kids, widgetHtml: () => widgetHtml },
+      { kids: cfg.kids, widgetHtml: () => widgetHtml, stt },
     );
+    log(`voice notes: ${stt ? 'stt-local' : 'off'}`);
     const ticker = setInterval(() => void app.tick().catch((err: unknown) => log(`tick failed: ${err instanceof Error ? err.message : 'error'}`)), 30_000);
     stop.signal.addEventListener('abort', () => clearInterval(ticker));
     const allowed: UpdateType[] = ['message', 'edited_message', 'callback_query', 'business_connection', 'business_message', 'edited_business_message', 'deleted_business_messages'];

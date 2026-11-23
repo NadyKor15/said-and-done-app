@@ -13,7 +13,7 @@ import {
   TextContainerProperty,
   TextContainerUpgrade,
 } from '@evenrealities/even_hub_sdk'
-import { POLL_MS, WAITING, imageContainer, parseLensState, planDraw, textContainer, type ImageBox, type LensAction, type LensLayout, type LensState } from './display.ts'
+import { POLL_MS, WAITING, deviceText, imageContainer, parseLensState, planDraw, textContainer, type ImageBox, type LensAction, type LensLayout, type LensState } from './display.ts'
 import { rasterize } from './raster.ts'
 
 // The origin must also be in app.json → permissions → network → whitelist.
@@ -52,7 +52,7 @@ async function draw(layout: LensLayout): Promise<void> {
   shown = layout
   // Image updates one at a time: each one is a Bluetooth transfer.
   if (plan.kind === 'upgrade') {
-    for (const t of plan.texts) await bridge.textContainerUpgrade(new TextContainerUpgrade({ containerID: t.id, containerName: t.name, content: t.text }))
+    for (const t of plan.texts) await bridge.textContainerUpgrade(new TextContainerUpgrade({ containerID: t.id, containerName: t.name, content: deviceText(t.text) }))
     for (const i of plan.images) await sendImage(i)
   } else {
     for (const i of plan.layout.images) await sendImage(i)

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { FakeClock } from '../server/src/core/clock.ts';
 import { LensHub } from '../server/src/core/lens-hub.ts';
 import { ICON_SIZE, layoutFrame } from '../server/src/core/lens.ts';
-import { imageContainer, parseLensState, planDraw, textContainer, WAITING } from '../glasses/src/display.ts';
+import { deviceText, imageContainer, parseLensState, planDraw, textContainer, WAITING } from '../glasses/src/display.ts';
 import { ICONS } from '../glasses/src/icons.ts';
 import { rasterize, rasterToRows } from '../glasses/src/raster.ts';
 import { runDemoDay } from '../server/src/demo/day.ts';
@@ -43,18 +43,24 @@ describe('draw plan', () => {
     expect(up.images.map((i) => i.image)).toEqual([{ kind: 'blocks', filled: 8, total: 10 }]);
     expect(planDraw(team(8), team(8))).toEqual({ kind: 'none' });
     expect(planDraw(team(8), layoutFrame({ kind: 'quiet', urgent: null })).kind).toBe('rebuild');
-    // the selected option moves from a text box to an image box: containers change → rebuild
+    // a swipe in the decision frame re-sends only the two option pictures that changed
     const d = (selected: number) => layoutFrame({ kind: 'decision', from: 'Oleg', summary: 's', options: ['Yes', 'No', '3%'], selected });
-    expect(planDraw(d(1), d(2)).kind).toBe('rebuild');
+    const swipe = planDraw(d(1), d(2));
+    expect(swipe.kind === 'upgrade' && swipe.images.map((i) => i.name)).toEqual(['option2', 'option3']);
+    expect(swipe.kind === 'upgrade' && swipe.texts).toEqual([]);
   });
 
-  it('SDK fields: borders for options, dim text, exactly one capture container', () => {
+  it('SDK fields: capture container, dim text, borders, the check mark the G2 font can draw', () => {
     const d = layoutFrame({ kind: 'decision', from: 'Oleg', summary: 's', options: ['Yes', 'No', '3%'], selected: 2 });
-    expect(textContainer(d.texts[2]!)).toEqual({
-      xPosition: 26, yPosition: 164, width: 110, height: 54, borderWidth: 4, borderColor: 15, borderRadius: 0, paddingLength: 6,
-      containerID: d.texts[2]!.id, containerName: 'option1', content: ' Yes', isEventCapture: 0,
+    expect(textContainer(d.texts[0]!)).toEqual({
+      xPosition: 115, yPosition: 31, width: 457, height: 40, borderWidth: 0, borderColor: 0, borderRadius: 0, paddingLength: 0,
+      containerID: d.texts[0]!.id, containerName: 'header', content: 'Oleg is waiting', isEventCapture: 1,
     });
-    expect(textContainer(d.texts[0]!).isEventCapture).toBe(1);
+    expect(textContainer(d.texts[1]!).isEventCapture).toBe(0);
+    expect(textContainer({ id: 9, name: 'b', x: 0, y: 0, w: 100, h: 40, text: 'x', border: 4, padding: 6 })).toMatchObject({ borderWidth: 4, borderColor: 15, paddingLength: 6 });
+    const pickup = layoutFrame({ kind: 'pickup', kid: 'Ronan', at: '4:30', taker: 'Mike' });
+    expect(textContainer(pickup.texts[1]!).content).toBe('Mike is picking up Ronan √');
+    expect(deviceText('a ✓ b ✔ · → ━')).toBe('a √ b √ · → ━');
     expect(textContainer(layoutFrame({ kind: 'quiet', urgent: null }).texts[0]!)).toMatchObject({ content: 'quiet mode', textColor: 2 });
     expect(imageContainer(d.images[0]!)).toEqual({ xPosition: 26, yPosition: 22, width: 62, height: 56, containerID: d.images[0]!.id, containerName: 'icon-chat' });
   });
@@ -84,7 +90,7 @@ describe('pixels (raw Gray8)', () => {
   it('the selected "3%" is the mock’s knocked-out pixels (lens-A.html, 3 px per font pixel)', () => {
     const w = 112;
     const h = 54;
-    const px = rasterize({ kind: 'inverted', label: '3%' }, w, h);
+    const px = rasterize({ kind: 'option', label: '3%', selected: true }, w, h);
     // Holes of the "3% (selected)" path in docs/ui/2026-11-23-image-first-day/html/lens-A.html (box 112 x 54).
     const holes = [
       [39, 15], [42, 15], [45, 15], [48, 15], [51, 15], [48, 18], [45, 21], [48, 24], [48, 27], [51, 30], [39, 33], [51, 33], [42, 36], [45, 36], [48, 36],
@@ -93,5 +99,23 @@ describe('pixels (raw Gray8)', () => {
     for (const [x, y] of holes) expect(px[y! * w + x!], `hole at ${x},${y}`).toBe(0);
     const off = px.reduce((n, v) => n + (v ? 0 : 1), 0);
     expect(off).toBe(holes.length * 9);
+  });
+
+  it('an unselected option is a 4 px frame with the same letters lit, centred', () => {
+    const w = 110;
+    const h = 54;
+    const on = rasterize({ kind: 'option', label: '3%', selected: true }, w, h);
+    const off = rasterize({ kind: 'option', label: '3%', selected: false }, w, h);
+    const rows = rasterToRows(off, w);
+    expect(rows[0]).toBe('#'.repeat(w));
+    expect(rows[3]).toBe('#'.repeat(w));
+    expect(rows[4]!.startsWith('####.') && rows[4]!.endsWith('.####')).toBe(true);
+    // inside the frame, lit letters of one are exactly the holes of the other
+    for (let y = 4; y < h - 4; y++) for (let x = 4; x < w - 4; x++) expect(off[y * w + x] === 255, `${x},${y}`).toBe(on[y * w + x] === 0);
+    const letters = rows.slice(4, h - 4).map((r) => r.slice(4, w - 4)).join('');
+    const firstLit = Math.min(...rows.slice(4, h - 4).map((r) => r.slice(4, w - 4).indexOf('#')).filter((i) => i >= 0)) + 4;
+    const lastLit = Math.max(...rows.slice(4, h - 4).map((r) => r.slice(4, w - 4).lastIndexOf('#'))) + 4;
+    expect(letters.includes('#')).toBe(true);
+    expect(Math.abs(firstLit - (w - 1 - lastLit))).toBeLessThanOrEqual(1);
   });
 });

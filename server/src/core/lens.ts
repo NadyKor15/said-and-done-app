@@ -49,8 +49,8 @@ export type ImageRef =
   | { kind: 'icon'; icon: IconName }
   /** 9:30 progress: `filled` lit blocks out of `total`, the rest as low bars */
   | { kind: 'blocks'; filled: number; total: number }
-  /** the selected option: a lit box with the label knocked out */
-  | { kind: 'inverted'; label: string };
+  /** a reply option drawn in the mock's pixel font: a framed label, or (selected) a lit box with the label knocked out */
+  | { kind: 'option'; label: string; selected: boolean };
 
 export interface TextBox {
   id: number;
@@ -111,13 +111,6 @@ export function pickupQuestion(kid: string, at: string): string {
 
 export function pickupAnswer(kid: string, taker: string | null): string {
   return taker ? `${taker} is picking up ${kid} ✓` : 'no one yet';
-}
-
-/** Spaces in front of an option label so it sits near the middle of its box. */
-export function centerLabel(label: string, innerPx = 94, charPx = 18): string {
-  const free = innerPx - [...label].length * charPx;
-  const spaces = Math.max(0, Math.round(free / 2 / charPx));
-  return ' '.repeat(spaces) + label;
 }
 
 // ------------------------------------------------------------------ layout
@@ -206,10 +199,10 @@ export function layoutFrame(frame: LensFrame): LensLayout {
     }
     case 'decision': {
       b.header('chat', `${frame.from} is waiting`).text('summary', 26, 99, frame.summary);
+      // Options are pictures: the G2 font cannot be centred in a box (text is left/top only,
+      // proportional) and has no fill for the selected one. Icon + 3 options = the 4-image limit.
       frame.options.slice(0, 3).forEach((label, i) => {
-        const x = OPTION.xs[i]!;
-        if (i === frame.selected) b.image(`option${i + 1}`, x, OPTION.y, OPTION.w, OPTION.h, { kind: 'inverted', label });
-        else b.text(`option${i + 1}`, x, OPTION.y, centerLabel(label), { w: OPTION.w, h: OPTION.h, border: 4, padding: 6 });
+        b.image(`option${i + 1}`, OPTION.xs[i]!, OPTION.y, OPTION.w, OPTION.h, { kind: 'option', label, selected: i === frame.selected });
       });
       break;
     }
@@ -256,7 +249,7 @@ export function checkLayout(layout: LensLayout): string[] {
 export function layoutToText(layout: LensLayout): string[] {
   type Item = { x: number; y: number; s: string };
   const items: Item[] = [
-    ...layout.texts.map((t) => ({ x: t.x, y: t.y, s: t.border ? `[${t.text.trim()}]` : t.text })),
+    ...layout.texts.map((t) => ({ x: t.x, y: t.y, s: t.text })),
     ...layout.images.map((i) => ({ x: i.x, y: i.y, s: imageToText(i.image) })),
   ].sort((a, b) => a.y - b.y || a.x - b.x);
   const rows: Item[][] = [];
@@ -271,5 +264,5 @@ export function layoutToText(layout: LensLayout): string[] {
 function imageToText(ref: ImageRef): string {
   if (ref.kind === 'icon') return `<${ref.icon}>`;
   if (ref.kind === 'blocks') return `[${'█'.repeat(ref.filled)}${'▁'.repeat(Math.max(0, ref.total - ref.filled))}]`;
-  return `[▶${ref.label}◀]`;
+  return ref.selected ? `[▶${ref.label}◀]` : `[${ref.label}]`;
 }

@@ -20,7 +20,8 @@
     "probe:location": "node --experimental-strip-types --disable-warning=ExperimentalWarning server/probes/location.ts",
     "probe:datetime": "node --experimental-strip-types --disable-warning=ExperimentalWarning server/probes/datetime.ts",
     "probe:business": "node --experimental-strip-types --disable-warning=ExperimentalWarning server/probes/business.ts",
-    "demo:day": "node --experimental-strip-types --disable-warning=ExperimentalWarning server/demo/day.ts"
+    "demo:day": "node --experimental-strip-types --disable-warning=ExperimentalWarning server/demo/day.ts",
+    "sim:shots": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/sim-shots.ts"
   },
   "devDependencies": {
     "@types/node": "22.20.5",

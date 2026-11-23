@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { FakeClock } from '../server/src/core/clock.ts';
 import { LensHub } from '../server/src/core/lens-hub.ts';
-import { centerLabel, checkLayout, layoutFrame, layoutToText, progressBar, type LensFrame } from '../server/src/core/lens.ts';
+import { checkLayout, layoutFrame, layoutToText, progressBar, type LensFrame } from '../server/src/core/lens.ts';
 
 // The six frames of the approved mock (docs/ui/2026-11-23-image-first-day/html/lens-A.html), word for word.
 const MOCK: Array<{ frame: LensFrame; texts: Array<[number, number, string]> }> = [
@@ -20,8 +20,6 @@ const MOCK: Array<{ frame: LensFrame; texts: Array<[number, number, string]> }> 
     texts: [
       [115, 31, 'Oleg is waiting'],
       [26, 99, 'Jane: ship Dec 5 if 5% off'],
-      [26, 164, ' Yes'],
-      [156, 164, '  No'],
     ],
   },
   {
@@ -79,8 +77,12 @@ describe('lens frames = the approved mock', () => {
     ]);
     expect(team.images[1]!.image).toEqual({ kind: 'blocks', filled: 8, total: 10 });
     const decision = layoutFrame(MOCK[1]!.frame);
-    expect(decision.images[1]).toMatchObject({ name: 'option3', x: 286, y: 164, w: 110, h: 54, image: { kind: 'inverted', label: '3%' } });
-    expect(decision.texts.filter((t) => t.border === 4)).toHaveLength(2);
+    expect(decision.images.map((i) => [i.name, i.x, i.y, i.w, i.h, i.image])).toEqual([
+      ['icon-chat', 26, 22, 62, 56, { kind: 'icon', icon: 'chat' }],
+      ['option1', 26, 164, 110, 54, { kind: 'option', label: 'Yes', selected: false }],
+      ['option2', 156, 164, 110, 54, { kind: 'option', label: 'No', selected: false }],
+      ['option3', 286, 164, 110, 54, { kind: 'option', label: '3%', selected: true }],
+    ]);
     expect(layoutToText(decision)).toEqual(['<chat> Oleg is waiting', 'Jane: ship Dec 5 if 5% off', '[Yes] [No] [▶3%◀]']);
   });
 
@@ -112,13 +114,10 @@ describe('lens frames = the approved mock', () => {
     ]);
   });
 
-  it('bar and centring helpers', () => {
+  it('route bar', () => {
     expect(progressBar(0)).toBe('──────────────');
     expect(progressBar(1)).toBe('━━━━━━━━━━━━━━');
     expect(progressBar(2)).toBe('━━━━━━━━━━━━━━');
-    expect(centerLabel('Yes')).toBe(' Yes');
-    expect(centerLabel('No')).toBe('  No');
-    expect(centerLabel('Later')).toBe('Later');
   });
 });
 

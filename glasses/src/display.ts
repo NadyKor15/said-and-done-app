@@ -6,7 +6,7 @@
 export type ImageRef =
   | { kind: 'icon'; icon: 'team' | 'chat' | 'bell' | 'boy' | 'car' }
   | { kind: 'blocks'; filled: number; total: number }
-  | { kind: 'inverted'; label: string };
+  | { kind: 'option'; label: string; selected: boolean };
 
 export interface TextBox {
   id: number;
@@ -72,7 +72,7 @@ function parseImageRef(v: unknown): ImageRef | null {
   if (!r || typeof r !== 'object') return null;
   if (r.kind === 'icon' && ['team', 'chat', 'bell', 'boy', 'car'].includes(r.icon as string)) return { kind: 'icon', icon: r.icon as 'team' };
   if (r.kind === 'blocks' && num(r.filled) && num(r.total)) return { kind: 'blocks', filled: r.filled as number, total: r.total as number };
-  if (r.kind === 'inverted' && typeof r.label === 'string') return { kind: 'inverted', label: r.label };
+  if (r.kind === 'option' && typeof r.label === 'string' && typeof r.selected === 'boolean') return { kind: 'option', label: r.label, selected: r.selected };
   return null;
 }
 
@@ -120,6 +120,16 @@ export function planDraw(prev: LensLayout | null, next: LensLayout): DrawPlan {
   return texts.length || images.length ? { kind: 'upgrade', texts, images } : { kind: 'none' };
 }
 
+/**
+ * Characters the G2 font does not draw, replaced by ones it does. Checked in the Even Hub
+ * simulator 0.9.5 (its missing-glyph handling follows the firmware): "✓" draws nothing, "√" draws.
+ */
+const DEVICE_GLYPHS: Record<string, string> = { '✓': '√', '✔': '√' };
+
+export function deviceText(text: string): string {
+  return [...text].map((ch) => DEVICE_GLYPHS[ch] ?? ch).join('');
+}
+
 /** Fields of the SDK TextContainerProperty for one text box. */
 export function textContainer(t: TextBox) {
   return {
@@ -133,7 +143,7 @@ export function textContainer(t: TextBox) {
     paddingLength: t.padding ?? 0,
     containerID: t.id,
     containerName: t.name,
-    content: t.text,
+    content: deviceText(t.text),
     isEventCapture: t.capture ? 1 : 0,
     ...(t.dim ? { textColor: DIM_TEXT } : {}),
   };

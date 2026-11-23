@@ -11,6 +11,7 @@ export const LABEL_SCALE = 3;
 const CAP_ROWS = 8;
 const BLOCK_GAP = 5;
 const EMPTY_BAR = 4;
+const OPTION_BORDER = 4;
 
 function fill(px: Uint8Array, w: number, x0: number, y0: number, rw: number, rh: number, v: number): void {
   for (let y = y0; y < y0 + rh; y++) for (let x = x0; x < x0 + rw; x++) if (x >= 0 && x < w && y >= 0 && y * w + x < px.length) px[y * w + x] = v;
@@ -35,8 +36,16 @@ export function rasterize(ref: ImageRef, w: number, h: number): Uint8Array {
     }
     return px;
   }
-  // inverted label: the whole box lit, the letters knocked out
-  px.fill(ON);
+  // a reply option: selected = the whole box lit with the letters knocked out (the mock's "3%"),
+  // otherwise a 4 px frame with lit letters
+  if (ref.selected) px.fill(ON);
+  else {
+    fill(px, w, 0, 0, w, OPTION_BORDER, ON);
+    fill(px, w, 0, h - OPTION_BORDER, w, OPTION_BORDER, ON);
+    fill(px, w, 0, 0, OPTION_BORDER, h, ON);
+    fill(px, w, w - OPTION_BORDER, 0, OPTION_BORDER, h, ON);
+  }
+  const ink = ref.selected ? 0 : ON;
   const chars = [...ref.label];
   const textW = (chars.length * GLYPH_ADVANCE - (GLYPH_ADVANCE - GLYPH_COLS)) * LABEL_SCALE;
   const x0 = Math.floor((w - textW) / 2);
@@ -45,7 +54,7 @@ export function rasterize(ref: ImageRef, w: number, h: number): Uint8Array {
     const glyph = GLYPHS[ch] ?? GLYPHS['?']!;
     glyph.forEach((row, r) => {
       for (let c = 0; c < row.length; c++) {
-        if (row[c] === '#') fill(px, w, x0 + (i * GLYPH_ADVANCE + c) * LABEL_SCALE, y0 + r * LABEL_SCALE, LABEL_SCALE, LABEL_SCALE, 0);
+        if (row[c] === '#') fill(px, w, x0 + (i * GLYPH_ADVANCE + c) * LABEL_SCALE, y0 + r * LABEL_SCALE, LABEL_SCALE, LABEL_SCALE, ink);
       }
     });
   });

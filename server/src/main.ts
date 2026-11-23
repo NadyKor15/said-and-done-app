@@ -15,6 +15,7 @@ import { Roster } from './core/roster.ts';
 import { runDemoDay } from './demo/day.ts';
 import { createHttpServer } from './http.ts';
 import { poll, type UpdateType } from './poller.ts';
+import { loadRosterState, saveRosterState } from './state-file.ts';
 import { createLocalStt } from './stt-local.ts';
 import { createBotApi } from './telegram.ts';
 import { getBotToken } from './vault.ts';
@@ -29,6 +30,8 @@ const { values } = parseArgs({
     config: { type: 'string' },
     /** "local" = voice notes through the on-device `stt-local` command; omitted = voice notes are refused politely. */
     stt: { type: 'string' },
+    /** Who has joined, kept across restarts (git-ignored). */
+    state: { type: 'string', default: 'said-and-done.state.json' },
   },
 });
 
@@ -66,8 +69,12 @@ if (values.demo) {
     const api = createBotApi({ token });
     if (values.stt !== undefined && values.stt !== 'local') throw new Error('--stt accepts only "local"');
     const stt = values.stt === 'local' ? createLocalStt({ api, token }) : undefined;
+    const statePath = values.state!;
+    const roster = new Roster(cfg.people, { onChange: (s) => saveRosterState(statePath, s) });
+    const skipped = roster.restore(loadRosterState(statePath));
+    log(`roster: ${Object.keys(roster.snapshot()).length} joined restored from ${statePath}${skipped.length ? `, skipped ${skipped.join(', ')}` : ''}`);
     const app = new SaidAndDone(
-      { api, clock: systemClock, planner: new RulePlanner(), roster: new Roster(cfg.people), lens, config: cfg.day, log },
+      { api, clock: systemClock, planner: new RulePlanner(), roster, lens, config: cfg.day, log },
       { kids: cfg.kids, widgetHtml: () => widgetHtml, stt },
     );
     log(`voice notes: ${stt ? 'stt-local' : 'off'}`);

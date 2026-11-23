@@ -29,10 +29,20 @@ export interface Person extends PersonConfig {
 
 const KEY = /^[a-z0-9]{1,12}$/;
 
+/** Who has joined, kept across restarts (live test 23.11: after a restart Mike had to press Start again). */
+export type RosterState = Record<string, { telegramId: number; started: boolean }>;
+
+export interface RosterOptions {
+  /** Called after every bind/join with the new state (the server writes it to a file). */
+  onChange?: (state: RosterState) => void;
+}
+
 export class Roster {
   private readonly people: Person[];
+  private readonly opts: RosterOptions;
 
-  constructor(config: PersonConfig[]) {
+  constructor(config: PersonConfig[], opts: RosterOptions = {}) {
+    this.opts = opts;
     const keys = new Set<string>();
     this.people = config.map((p) => {
       if (!KEY.test(p.key)) throw new Error(`roster key "${p.key}" must be 1-12 of a-z 0-9`);
@@ -91,13 +101,41 @@ export class Roster {
     if (person.telegramId !== undefined && person.telegramId !== user.id) {
       throw new Error(`${person.key} is already Telegram user ${person.telegramId}`);
     }
+    const changed = person.telegramId !== user.id;
     person.telegramId = user.id;
+    if (changed) this.opts.onChange?.(this.snapshot());
   }
 
   /** Binds the account and marks the private chat with the bot open. */
   join(person: Person, user: Pick<TgUser, 'id'>): void {
     this.bind(person, user);
-    person.started = true;
+    if (!person.started) {
+      person.started = true;
+      this.opts.onChange?.(this.snapshot());
+    }
+  }
+
+  snapshot(): RosterState {
+    const state: RosterState = {};
+    for (const p of this.people) if (p.telegramId !== undefined) state[p.key] = { telegramId: p.telegramId, started: p.started };
+    return state;
+  }
+
+  /** Brings back a saved state; entries that clash with the config or with each other are skipped. */
+  restore(state: RosterState): string[] {
+    const skipped: string[] = [];
+    for (const [key, s] of Object.entries(state)) {
+      const person = this.byKey(key);
+      const id = Number(s?.telegramId);
+      const owner = Number.isFinite(id) ? this.byTelegramId(id) : undefined;
+      if (!person || !Number.isFinite(id) || (person.telegramId !== undefined && person.telegramId !== id) || (owner && owner !== person)) {
+        skipped.push(key);
+        continue;
+      }
+      person.telegramId = id;
+      person.started = Boolean(s.started);
+    }
+    return skipped;
   }
 
   /** Telegram id for a private-chat message, or null if the person has not started the bot. */

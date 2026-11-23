@@ -7,3 +7,6 @@ dist/
 .DS_Store
 coverage/
 said-and-done.config.json
+said-and-done.state.json
+*.state.json
+*.state.json.tmp

@@ -61,6 +61,38 @@ describe('long polling', () => {
     await expect(poll(api, { allowedUpdates: ['message'], skipPending: false, timeoutSec: 0, onUpdate: () => {} })).rejects.toThrow(/409 Conflict/);
   });
 
+  it('429 and 5xx are waited out and polling goes on (live 23.11: one 429 stopped the bot)', async () => {
+    fake = new FakeBotApi();
+    const api = await fake.api();
+    fake.fail('getUpdates', 429, 'Too Many Requests: retry after 5', 1);
+    const waits: number[] = [];
+    const errors: string[] = [];
+    const res = await poll(api, {
+      allowedUpdates: ['message'],
+      skipPending: false,
+      untilIdle: true,
+      timeoutSec: 0,
+      onUpdate: () => {},
+      onPollError: (e) => void errors.push((e as Error).message),
+      sleep: async (ms) => void waits.push(ms),
+    });
+    expect(res.handled).toBe(0);
+    expect(waits).toEqual([5000]);
+    expect(errors[0]).toMatch(/429/);
+    expect(fake.callsOf('getUpdates').length).toBe(2);
+  });
+
+  it('retry policy: 429 uses retry_after, network and 5xx back off up to 30 s, token and 409 are fatal', async () => {
+    const { pollRetryMs } = await import('../server/src/poller.ts');
+    const { TelegramError } = await import('../server/src/telegram.ts');
+    expect(pollRetryMs(new TelegramError('getUpdates', 429, 'Too Many Requests: retry after 7', { retry_after: 9 }), 0)).toBe(9000);
+    expect(pollRetryMs(new TelegramError('getUpdates', 429, 'Too Many Requests: retry after 7'), 0)).toBe(7000);
+    expect(pollRetryMs(new TelegramError('getUpdates', 502, 'Bad Gateway'), 0)).toBe(1000);
+    expect(pollRetryMs(new Error('network error calling getUpdates'), 3)).toBe(8000);
+    expect(pollRetryMs(new Error('network error calling getUpdates'), 9)).toBe(30000);
+    for (const code of [409, 401, 403, 404]) expect(pollRetryMs(new TelegramError('getUpdates', code, 'x'), 0)).toBeNull();
+  });
+
   it('an aborted signal stops before polling', async () => {
     fake = new FakeBotApi();
     const api = await fake.api();

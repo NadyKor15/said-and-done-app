@@ -23,6 +23,11 @@ export interface DayConfig {
   widgets: boolean;
   /** Live location older than this counts as lost. */
   lostAfterMin: number;
+  /**
+   * Her private chats the app may act in (quiet-mode replies, decisions on the lens). null = every
+   * chat she connected. Live test 23.11: messages from a chat outside the test reached the bot.
+   */
+  businessChats?: number[] | null;
 }
 
 export interface Core {

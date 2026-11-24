@@ -27,6 +27,8 @@ const { values } = parseArgs({
     demo: { type: 'boolean', default: false },
     every: { type: 'string', default: '4' },
     port: { type: 'string', default: process.env.PORT ?? '8787' },
+    /** Interface for /lens/*: loopback by default — a tap there can reply as her. */
+    host: { type: 'string', default: '127.0.0.1' },
     config: { type: 'string' },
     /** "local" = voice notes through the on-device `stt-local` command; omitted = voice notes are refused politely. */
     stt: { type: 'string' },
@@ -41,7 +43,7 @@ assertWidgetFits(widgetHtml);
 const lens = new LensHub(systemClock);
 const server = createHttpServer({ widgetHtml, lens });
 const port = Number(values.port);
-server.listen(port, () => log(`http on :${port} — /lens/state, /lens/stream, POST /lens/tap, /widget/preview`));
+server.listen(port, values.host, () => log(`http on ${values.host}:${port} — /lens/state, /lens/stream, POST /lens/tap, /widget/preview`));
 
 const stop = new AbortController();
 process.once('SIGINT', () => {

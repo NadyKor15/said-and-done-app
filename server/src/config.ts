@@ -39,6 +39,7 @@ export function parseConfig(raw: unknown): AppConfig {
       quietReply: typeof c.quietReply === 'string' && c.quietReply ? c.quietReply : "I'm in a meeting and will reply a bit later. If it's urgent, start your message with URGENT.",
       widgets: c.widgets === true,
       lostAfterMin: Number.isFinite(c.lostAfterMin) ? c.lostAfterMin : 5,
+      businessChats: Array.isArray(c.businessChats) ? c.businessChats.filter((x: unknown) => Number.isInteger(x)) : null,
     },
     people: c.people as PersonConfig[],
     kids: Array.isArray(c.kids) ? (c.kids as KidConfig[]) : [],

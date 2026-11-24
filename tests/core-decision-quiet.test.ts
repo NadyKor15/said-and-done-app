@@ -112,6 +112,18 @@ describe('15:00 quiet mode', () => {
     expect(s.api.last(OWNER.id)!.text).toBe('Quiet mode on until 4:00 PM. People who write get one short reply from you; urgent messages still reach the glasses.');
   });
 
+  it('businessChats: a chat outside the list gets no reply and no lens, a listed chat works as usual', async () => {
+    const s = await quiet();
+    s.app.core.config.businessChats = [USERS.Mike!.id];
+    const frames = s.frames.length;
+    await s.app.handleUpdate(s.f.businessMessage('bc-1', CLIENT, CLIENT.id, 'Hi, are you free?'));
+    expect(s.api.callsOf('sendMessage').filter((c) => c.params.business_connection_id)).toHaveLength(0);
+    expect(s.frames.length).toBe(frames);
+    await s.app.handleUpdate(s.f.businessMessage('bc-1', USERS.Mike!, USERS.Mike!.id, 'Where are the keys?'));
+    const replies = s.api.callsOf('sendMessage').filter((c) => c.params.business_connection_id);
+    expect(replies.map((c) => c.params.chat_id)).toEqual([USERS.Mike!.id]);
+  });
+
   it('a normal message gets one automatic reply as her per chat and nothing on the lens', async () => {
     const s = await quiet();
     const frames = s.frames.length;

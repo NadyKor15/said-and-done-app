@@ -233,6 +233,11 @@ export class SaidAndDone {
       return;
     }
     if (!m.from || m.from.id === conn.userId) return; // her own message in that chat
+    const allowed = this.core.config.businessChats;
+    if (allowed && !allowed.includes(m.chat.id)) {
+      this.core.log('business message from a chat outside businessChats, ignored');
+      return;
+    }
     this.business.noteIncoming(conn.id, m.chat.id, m.date * 1000);
     if (!m.text) return;
     const from = this.core.roster.match(m.from)?.name ?? m.from.first_name;

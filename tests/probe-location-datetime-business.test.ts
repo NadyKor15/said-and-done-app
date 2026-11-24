@@ -38,6 +38,31 @@ describe('geo', () => {
     expect(r2).toMatchObject({ arrived: true, etaMin: 0, progress: 1 });
   });
 
+  it('standing still with GPS jitter keeps the fallback ETA (live 24.11: 4 min jumped to 43 min); driving still updates it', () => {
+    const target = { lat: 25.7, lon: -80.25 };
+    const home = { lat: 25.7141, lon: -80.25 }; // ≈1.57 km north of the target
+    const ap = new Approach(target, { arriveRadiusM: 80, fallbackSpeedMps: 8 });
+    const etas: Array<number | null> = [];
+    // 12 fixes 4 s apart, each a few metres off (≈2–6 m), as a phone on a table reports
+    for (let i = 0; i < 12; i++) {
+      const jitter = ((i % 3) - 1) * 0.00004; // ≈ ±4.4 m
+      etas.push(ap.update({ lat: home.lat + jitter, lon: home.lon + jitter / 2 }, 1000 + i * 4).etaMin);
+    }
+    expect(new Set(etas)).toEqual(new Set([4])); // 1.57 km / 8 m/s ≈ 3.3 → 4 min, never 43
+    // then he drives south at ≈12 m/s: the measured speed takes over and the ETA falls
+    let t = 1000 + 12 * 4;
+    let lat = home.lat;
+    let last = 4;
+    for (let i = 0; i < 6; i++) {
+      t += 10;
+      lat -= 0.00108; // ≈120 m per 10 s
+      const r = ap.update({ lat, lon: home.lon }, t);
+      expect(r.etaMin!).toBeLessThanOrEqual(last);
+      last = r.etaMin!;
+    }
+    expect(last).toBeLessThan(4);
+  });
+
   it('formats distance', () => {
     expect(formatDistance(640)).toBe('640 m');
     expect(formatDistance(1234)).toBe('1.2 km');

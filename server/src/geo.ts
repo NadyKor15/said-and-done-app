@@ -40,6 +40,15 @@ export interface ApproachOptions {
   fallbackSpeedMps?: number | null;
 }
 
+/**
+ * GPS noise: a phone standing still "moves" a few metres between fixes. Live 24.11: Mike stood at
+ * home, one jittery pair gave ≈0.6 m/s and the ETA jumped from 4 to 43 min. Moves shorter than this
+ * keep the anchor (slow real movement still adds up over several fixes).
+ */
+export const JITTER_M = 20;
+/** Below this the measured speed is not trusted for an ETA; the fallback speed is used. */
+export const MIN_MOVING_MPS = 1;
+
 /** Tracks one person approaching one point from successive live-location readings. */
 export class Approach {
   readonly target: LatLon;
@@ -59,15 +68,23 @@ export class Approach {
   update(point: LatLon, at: number): ApproachReading {
     const distanceM = haversineMeters(point, this.target);
     if (this.startDistance === null) this.startDistance = distanceM;
-    if (this.last && at > this.last.at) {
+    if (!this.last) this.last = { at, point };
+    else if (at > this.last.at) {
       const moved = haversineMeters(this.last.point, point);
-      const instant = moved / (at - this.last.at);
-      // Smooth so one jumpy fix does not swing the ETA.
-      this.speed = this.speed === null ? instant : 0.6 * this.speed + 0.4 * instant;
+      if (moved >= JITTER_M) {
+        const instant = moved / (at - this.last.at);
+        // Smooth so one jumpy fix does not swing the ETA.
+        this.speed = this.speed === null ? instant : 0.6 * this.speed + 0.4 * instant;
+        this.last = { at, point };
+      } else {
+        // Standing still until now: keep the point, move the clock, so the first real move after a
+        // stop is timed from the last still fix, not from the start (that under-measured a drive).
+        // Limitation: walking slower than JITTER_M per fix interval is never measured (fallback ETA).
+        this.last = { at, point: this.last.point };
+      }
     }
-    this.last = { at, point };
     const arrived = distanceM <= this.arriveRadiusM;
-    const speed = this.speed && this.speed > 0.5 ? this.speed : this.fallbackSpeedMps;
+    const speed = this.speed !== null && this.speed >= MIN_MOVING_MPS ? this.speed : this.fallbackSpeedMps;
     const etaMin = arrived ? 0 : speed ? Math.max(1, Math.ceil(distanceM / speed / 60)) : null;
     const progress = this.startDistance > 0 ? Math.max(0, Math.min(1, 1 - distanceM / this.startDistance)) : 1;
     return { distanceM: Math.round(distanceM), etaMin, speedMps: this.speed, arrived, progress: arrived ? 1 : progress };

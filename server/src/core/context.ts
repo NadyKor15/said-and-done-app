@@ -39,4 +39,12 @@ export interface Core {
   config: DayConfig;
   /** One line per event: ids, types and lengths only, never message text. */
   log: (line: string) => void;
+  /** Runs `fn` after `ms` of real time (a frame that stays a moment, e.g. "Sent ✓"). Default setTimeout. */
+  later?: (ms: number, fn: () => void) => void;
+}
+
+export function runLater(core: Core, ms: number, fn: () => void): void {
+  if (core.later) return core.later(ms, fn);
+  const t = setTimeout(fn, ms);
+  t.unref?.();
 }

@@ -26,7 +26,11 @@ Around them:
 
   No model is selected and no key is configured here.
 - `server/src/core/lens.ts` turns frames into layouts. The six frames are word for word from the approved mock (`docs/ui/2026-11-23-image-first-day/html/lens-A.html`) at its pixel positions. `checkLayout` enforces the G2 limits. `lens-hub.ts` holds the current frame: a moment that shows a frame also gets the taps.
-- `server/src/http.ts` serves the glasses: `GET /lens/state`, `GET /lens/stream` (Server-Sent Events) and `POST /lens/tap` `{"action":"click"|"up"|"down"}`. An optional lens key can protect them.
+- `server/src/http.ts` serves the glasses: `GET /lens/state`, `GET /lens/stream` (Server-Sent Events), `POST /lens/tap` `{"action":"click"|"up"|"down"}` and `POST /lens/audio` (her voice from the glasses mic, below). `/lens/*` answers only loopback and tailnet peers (127/8, ::1, 100.64/10, fd7a:115c:a1e0::/48); with `--lens-key` every call needs the key, and `/lens/audio` always does.
+- **Voice from the glasses** (`server/src/lens-audio.ts`, `glasses/src/main.ts`, lane CT2511-SDCODE): long press on the glasses = push to talk (release sends); on the idle frame a tap starts and the next tap sends. The app opens the mic with `bridge.audioControl(true, AudioInputSource.Glasses)`, collects `audioEvent.audioPcm` (16 kHz mono s16le, 100 ms per event) and posts it in ~0.5 s chunks: `POST /lens/audio?session=<id>&seq=<n>[&end=1][&via=hold|tap]`. The lens shows "Listening… · recording · N s" over the current frame (taps go nowhere meanwhile), then "Heard ✓". The last chunk goes to `stt-local` through a temp WAV that is deleted right after, and the text goes to the same `say` as typed words and Telegram voice notes. If nothing comes of it (too short, nothing recognized, recognizer error, no end within 10 s), the covered frame and its taps come back. At most 30 s per phrase. Log: `audio from glasses: N chunks, N events, X s → text N chars → <moment> (stt X s, end → moment X s)`, never the words.
+- Names in what the bot writes come from the config: `people[].name` and `kids[].name` (her `/start` hint, the family welcome, the pickup texts, the widget preview). Renaming someone is a config change only; keep the `key`. A config without `kids[]` still works; the texts then name no kid.
+- One person, no group ("Oleg, call Jane…"): after the send the lens shows "Sent ✓ · Oleg" for 2.5 s (a tap skips it), then the usual summary.
+- Log lines for the tech part, counted from what really happened: `assign: round N send K → work group | <key> (private), msg <id>` and `assign: round N: K sends`; `pickup: round N edit K → <key> card | family group card | her status, msg <id>` and `pickup: round N: K edits`.
 - `server/src/main.ts` runs one long-polling loop for `message`, `edited_message`, `callback_query`, `business_connection`, `business_message`, `edited_business_message` and `deleted_business_messages` (plus `widget_query` when widgets are on), with a 30-second clock tick. Logs carry ids, update types and text lengths, never the text.
 - `glasses/` is the Even Hub app. It draws the server's layout with SDK containers and sends taps and swipes back.
   - Containers are created once, rebuilt when the set of containers changes, and otherwise only changed texts and images are upgraded.
@@ -41,6 +45,9 @@ npm run typecheck && (cd glasses && npm run build)
 npm run demo:day                              # the whole day on a fake clock, prints every lens frame
 npm run server -- --demo                      # lens server cycling through the demo frames (for the glasses app)
 npm run server -- --config said-and-done.config.json   # the bot (token from the vault, see below)
+npm run server -- --config said-and-done.config.json --stt local --lens-key --audio --host <tailnet ip>
+                                              # + voice from the glasses; LENS_KEY from the vault (vault-project /vault-path)
+(cd glasses && VITE_SERVER_URL=http://<host>:8787 VITE_LENS_KEY=<from the vault, never in a file> npm run build)
 npm run sim:shots                             # glasses app in the Even Hub simulator, 8 screenshots (macOS arm64)
 ```
 
@@ -113,10 +120,10 @@ Mutation check (2026-11-23T20:12Z): six hand mutations of the core, each applied
   - Image-size limits are not enforced in it.
   - Raw Gray8 images, the `√` glyph and the swipe events (`SCROLL_TOP` / `SCROLL_BOTTOM`) have to be checked on G2.
 - Ephemeral replies in private chats with the bot (the probe checked them in a group).
-- Speech to text: the `SpeechToText` interface is in place (`day.ts`), with no provider. A voice note without it gets a hint to type instead.
+- Voice from the glasses: tested with a fake recognizer and once with the real `stt-local` on a PCM fixture made by macOS `say` (2026-11-25, opt-in test `SDCODE_REAL_STT`). Not yet run in the Even Hub simulator with its mic (`--aid`), and not on G2; the probe runbook is `docs/nadya/even-realities-2026-11/video-2026-11-24/PROBE-SDCODE.md` in the project. Whether `audioPcm` arrives as bytes, a number list or base64 is handled all three ways (`pcmBytes`).
 - `LlmPlanner` with a real model: the model has not been chosen; tests use a fake provider.
 - State lives in memory: a restart forgets the rounds of the day.
-- Hosting with a lens key: `/lens/*` is open unless `lensKey` is set, and `main.ts` does not set one yet.
+- Hosting with a lens key: `main.ts --lens-key` sets it from the vault; listening beyond loopback (`--host`) refuses to start without it. The EventSource of the glasses app sends the key in the query (it cannot send headers).
 
 ## Plan → as it turned out
 

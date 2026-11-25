@@ -1,4 +1,4 @@
-// 15:05 · Who picks up Ronan? Each family member gets "Ronan at 4:30 – no one to pick up" with
+// 15:05 · Who picks up Ronan? (the kid's name comes from config kids[]) Each family member gets "Ronan at 4:30 – no one to pick up" with
 // "I'll take it" in their private chat with the bot (and the family group, if set). The first
 // press wins, every card changes, the presser gets an ephemeral reply, the lens shows
 // "Mike is picking up Ronan ✓". Then the approach moment follows Mike's live location.
@@ -160,17 +160,26 @@ export class PickupMoment implements LensOwner {
   private async afterTake(round: Round, taker: Recipient): Promise<void> {
     const { api, roster, lens } = this.core;
     const takenText = `${taker.name} is picking up ${round.kid} ✓`;
+    let edits = 0;
+    const edited = (what: string, ref: MessageRef) => this.core.log(`pickup: round ${round.n} edit ${++edits} → ${what}, msg ${ref.messageId}`);
     for (const card of round.cards) {
+      const who = card.person ? `${card.person.key} card` : 'family group card';
       if (card.person && roster.chatOf(card.person) === taker.userId) {
         await editText(api, card.ref, `You’re picking up ${round.kid}${round.at ? ` at ${round.at}` : ''} ✓`, this.takerKeyboard(round.n));
+        edited(`${who} (took it)`, card.ref);
       } else {
         await editText(api, card.ref, takenText);
+        edited(who, card.ref);
       }
     }
-    if (round.ownerRef) await editText(api, round.ownerRef, takenText);
+    if (round.ownerRef) {
+      await editText(api, round.ownerRef, takenText);
+      edited('her status', round.ownerRef);
+    }
     lens.show({ kind: 'pickup', kid: round.kid, at: round.at ?? 'today', taker: taker.name }, this);
     const takerPerson = roster.byTelegramId(taker.userId) ?? roster.match({ id: taker.userId, first_name: taker.name });
     this.core.log(`pickup: taken by user ${taker.userId}`);
+    this.core.log(`pickup: round ${round.n}: ${edits} edit${edits === 1 ? '' : 's'}${round.widget ? ' (+ widget cards)' : ''}`);
     if (!takerPerson) return; // someone outside the roster: no live tracking
     const others = round.board.recipients.filter((r) => r.userId !== taker.userId).map((r) => r.name);
     this.approach.expect({

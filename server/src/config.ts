@@ -27,6 +27,9 @@ export function parseConfig(raw: unknown): AppConfig {
   need(typeof d.name === 'string' && Number.isFinite(d.lat) && Number.isFinite(d.lon), 'daycare {name, lat, lon} is required');
   need(Array.isArray(c.people), 'people must be a list');
   for (const p of c.people) need(typeof p?.key === 'string' && typeof p?.name === 'string' && (p.circle === 'team' || p.circle === 'family'), 'each person needs key, name and circle team|family');
+  // kids[] is optional (configs before 25.11 have none); if present, every kid needs a name.
+  need(c.kids === undefined || Array.isArray(c.kids), 'kids must be a list');
+  for (const k of c.kids ?? []) need(typeof k?.name === 'string' && k.name.trim() && (k.aliases === undefined || (Array.isArray(k.aliases) && k.aliases.every((a: unknown) => typeof a === 'string'))), 'each kid needs a name (aliases: a list of words)');
   new Intl.DateTimeFormat('en-US', { timeZone: c.timeZone }); // throws on an unknown zone
   return {
     day: {

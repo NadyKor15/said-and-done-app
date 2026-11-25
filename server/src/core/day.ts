@@ -1,6 +1,7 @@
 // The whole day in one place: every Telegram update goes to the moment it belongs to.
 // Her own words (private chat with the bot, typed or transcribed) pick the moment:
-// "quiet …" → quiet mode, "who picks up Ronan at 4:30?" → pickup, anything else → tasks.
+// "quiet …" → quiet mode, "who picks up <kid> at 4:30?" → pickup, anything else → tasks.
+// Names in what the bot writes come from the config (people[].name, kids[].name), not from code.
 
 import type { TgBusinessConnection, TgCallbackQuery, TgMessage, TgUpdate } from '../telegram.ts';
 import { BusinessLink } from './business.ts';
@@ -72,6 +73,19 @@ export function parsePickup(text: string, kids: KidConfig[] = []): { kid: string
   return { kid: kid?.name ?? capitalize(m[1]!), at: m[2] ?? null };
 }
 
+/** Her /start hint, with the first team member and the first kid of the config. */
+export function ownerHint(teamName: string | undefined, kid: string | undefined): string {
+  const pickup = kid ? `"Who picks up ${kid} at 4:30?"` : '"Who picks up at 4:30?"';
+  return `Hi! Type or say what needs doing. "Everyone: …", "${teamName ?? 'Name'}: …", "Quiet until 4", ${pickup}`;
+}
+
+/** The welcome for someone who joined; family gets the pickup example with the config's kid. */
+export function welcomeText(person: { name: string; circle: 'team' | 'family' }, ownerName: string, kid: string | undefined): string {
+  const example = kid ? `"Who picks up ${kid}?"` : '"Who picks up today?"';
+  const what = person.circle === 'family' ? `short family requests, like ${example}` : 'short work tasks with one button to answer';
+  return `Hi ${person.name}! ${ownerName} added you to Said & Done. You'll get ${what} here.`;
+}
+
 export class SaidAndDone {
   readonly core: Core;
   readonly business = new BusinessLink();
@@ -92,6 +106,11 @@ export class SaidAndDone {
     this.quiet = new QuietMoment(core, this.business);
     this.approach = new ApproachMoment(core);
     this.pickup = new PickupMoment(core, this.approach, { widgetHtml: opts.widgetHtml });
+  }
+
+  /** The first kid of the config (kids[0].name); undefined in an old config without kids. */
+  get kidName(): string | undefined {
+    return this.opts.kids?.find((k) => k.name.trim())?.name;
   }
 
   /** Telegram may deliver an update twice (a restart before the offset moved): handle it once. */
@@ -161,7 +180,7 @@ export class SaidAndDone {
     const { api, config, roster } = this.core;
     if (m.from.id === config.owner.telegramId) {
       if (m.text?.startsWith('/start')) {
-        await sendText(api, m.chat.id, 'Hi! Type or say what needs doing. "Everyone: …", "Oleg: …", "Quiet until 4", "Who picks up Ronan at 4:30?"');
+        await sendText(api, m.chat.id, ownerHint(roster.circle('team')[0]?.name, this.kidName));
         return;
       }
       // A pin she sends (not a live location) becomes the pickup place: "this is the daycare".
@@ -209,8 +228,7 @@ export class SaidAndDone {
     const { roster, api, config } = this.core;
     const person = roster.byKey(key)!;
     roster.join(person, { id: userId });
-    const what = person.circle === 'family' ? 'short family requests, like "Who picks up Ronan?"' : 'short work tasks with one button to answer';
-    await sendText(api, chatId, `Hi ${person.name}! ${config.owner.name} added you to Said & Done. You'll get ${what} here.`);
+    await sendText(api, chatId, welcomeText(person, config.owner.name, this.kidName));
     this.core.log(`join: ${person.key} joined`);
   }
 

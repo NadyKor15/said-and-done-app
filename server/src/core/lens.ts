@@ -1,7 +1,7 @@
 // What the G2 lens shows. A frame is the meaning ("team: 8 of 10"); a layout is where each
 // container goes on the 576 x 288 canvas. Texts and positions follow the approved mock
 // docs/ui/2026-11-23-image-first-day/html/lens-A.html (six frames). Frames marked "ours"
-// are not in the mock: idle, confirm and notice.
+// are not in the mock: idle, confirm, notice and listening (with its mic icon).
 //
 // G2 rules kept here (Even Hub docs, Display): text is left/top aligned in one font, no fill,
 // a border is the only decoration, at most 4 image and 8 text containers, image containers
@@ -15,7 +15,7 @@ export const MAX_TEXT_BOXES = 8;
 export const MAX_IMAGE_BOXES = 4;
 export const BAR_CELLS = 14;
 
-export type IconName = 'team' | 'chat' | 'bell' | 'boy' | 'car';
+export type IconName = 'team' | 'chat' | 'bell' | 'boy' | 'car' | 'mic';
 
 /** Sizes of the pixel icons drawn by the glasses app (glasses/src/icons.ts). */
 export const ICON_SIZE: Record<IconName, { w: number; h: number }> = {
@@ -24,12 +24,15 @@ export const ICON_SIZE: Record<IconName, { w: number; h: number }> = {
   bell: { w: 58, h: 58 },
   boy: { w: 52, h: 66 },
   car: { w: 78, h: 54 },
+  mic: { w: 52, h: 58 },
 };
 
 export type LensFrame =
   | { kind: 'idle' }
   /** ours: her phrase was split, a tap sends it */
   | { kind: 'confirm'; title: string; lines: string[] }
+  /** ours: her voice from the glasses mic is being recorded ('rec') or recognized ('heard') */
+  | { kind: 'listening'; phase: 'rec' | 'heard'; seconds: number; hint: string | null }
   /** ours: a short result or a problem */
   | { kind: 'notice'; icon: IconName | null; title: string; lines: string[] }
   /** 9:30 */
@@ -105,6 +108,17 @@ export function arrivedLines(who: string, kid: string, etaMin: number | null, ot
   return lines;
 }
 
+export function listeningTitle(phase: 'rec' | 'heard'): string {
+  return phase === 'rec' ? 'Listening…' : 'Heard ✓';
+}
+
+export function listeningLines(frame: { phase: 'rec' | 'heard'; seconds: number; hint: string | null }): string[] {
+  // Plain characters only: which symbols the G2 font draws is checked one by one (display.ts).
+  const secs = `${frame.phase === 'rec' ? 'recording' : 'heard'} · ${Math.max(0, Math.floor(frame.seconds))} s`;
+  if (frame.phase === 'heard') return [secs, 'sorting it out…'];
+  return frame.hint ? [secs, frame.hint] : [secs];
+}
+
 export function pickupQuestion(kid: string, at: string): string {
   return `Who picks up ${kid} at ${at}?`;
 }
@@ -121,6 +135,7 @@ const HEADER: Record<IconName, { x: number; y: number }> = {
   bell: { x: 117, y: 31 },
   boy: { x: 110, y: 31 },
   car: { x: 129, y: 30 },
+  mic: { x: 110, y: 31 },
 };
 const ICON_AT: Record<IconName, { x: number; y: number }> = {
   team: { x: 26, y: 22 },
@@ -128,6 +143,7 @@ const ICON_AT: Record<IconName, { x: number; y: number }> = {
   bell: { x: 28, y: 18 },
   boy: { x: 28, y: 14 },
   car: { x: 24, y: 20 },
+  mic: { x: 28, y: 16 },
 };
 const LINE_H = 40;
 const BODY_Y = [101, 145, 189, 233];
@@ -183,6 +199,9 @@ export function layoutFrame(frame: LensFrame): LensLayout {
       break;
     case 'confirm':
       b.header('team', frame.title).body(frame.lines);
+      break;
+    case 'listening':
+      b.header('mic', listeningTitle(frame.phase)).body(listeningLines(frame));
       break;
     case 'notice':
       if (frame.icon) b.header(frame.icon, frame.title).body(frame.lines);

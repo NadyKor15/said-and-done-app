@@ -11,8 +11,8 @@ export interface Setup extends Demo {
 }
 
 /** Everyone in `joined` (default: all) has opened the bot; her business account is connected. */
-export async function setup(opts: { joined?: string[]; planner?: Planner; start?: string; connect?: boolean } = {}): Promise<Setup> {
-  const demo = buildDemo({ planner: opts.planner, start: opts.start ?? '09:00' });
+export async function setup(opts: { joined?: string[]; planner?: Planner; start?: string; connect?: boolean; later?: (ms: number, fn: () => void) => void } = {}): Promise<Setup> {
+  const demo = buildDemo({ planner: opts.planner, start: opts.start ?? '09:00', later: opts.later });
   const frames: LensFrame[] = [];
   demo.lens.subscribe((s) => frames.push(s.frame));
   for (const p of demoPeople()) {

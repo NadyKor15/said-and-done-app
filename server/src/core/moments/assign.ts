@@ -1,10 +1,11 @@
 // 9:30 · Tasks. Her phrase → one message to the work group with "Got it" and a count,
 // personal tasks in private chats with "I'll take it". She confirms first (Telegram button
 // or a tap). The lens keeps "Team: 8 of 10 got it · Oleg took the call · Anya: silent";
-// a tap reminds whoever is silent.
+// a tap reminds whoever is silent. A phrase for one person (no group) first shows
+// "Sent ✓ · Oleg" for SENT_HOLD_MS, then the same summary.
 
 import type { InlineKeyboard, TgCallbackQuery } from '../../telegram.ts';
-import type { Core } from '../context.ts';
+import { runLater, type Core } from '../context.ts';
 import { MINUTE } from '../clock.ts';
 import type { LensAction, LensOwner } from '../lens-hub.ts';
 import type { AssignmentPlan } from '../planner.ts';
@@ -13,6 +14,8 @@ import { answer, cb, editText, replyToPresser, sendText, type MessageRef } from 
 import { fitLine, joinNames } from '../text.ts';
 
 export const REMIND_AGAIN_AFTER_MS = 10 * MINUTE;
+/** How long the lens keeps "Sent ✓ · <name>" before the team summary (a tap skips it). */
+export const SENT_HOLD_MS = 2500;
 
 interface Task {
   person: Person;
@@ -37,7 +40,7 @@ export class AssignMoment implements LensOwner {
   private rounds = 0;
   private draft: { n: number; plan: AssignmentPlan; preview: MessageRef | null } | null = null;
   private round: Round | null = null;
-  private view: 'confirm' | 'team' | null = null;
+  private view: 'confirm' | 'sent' | 'team' | null = null;
 
   constructor(core: Core) {
     this.core = core;
@@ -59,7 +62,7 @@ export class AssignMoment implements LensOwner {
       this.team().map((p) => ({ key: p.key, name: p.name, aliases: p.aliases })),
     );
     if (!plan.broadcast && plan.personal.length === 0) {
-      await sendText(api, config.owner.telegramId, 'I did not find anything to send. Try "Everyone: …" or "Oleg: …".');
+      await sendText(api, config.owner.telegramId, `I did not find anything to send. Try "Everyone: …" or "${this.team()[0]?.name ?? 'Name'}: …".`);
       return;
     }
     const n = ++this.rounds;
@@ -101,6 +104,7 @@ export class AssignMoment implements LensOwner {
   async onLens(action: LensAction): Promise<void> {
     if (action !== 'click') return;
     if (this.view === 'confirm' && this.draft) await this.send(this.draft.n);
+    else if (this.view === 'sent' && this.round) this.showTeam(this.round);
     else if (this.view === 'team') await this.remind();
   }
 
@@ -114,20 +118,46 @@ export class AssignMoment implements LensOwner {
     if (draft.preview) await editText(api, draft.preview, `Sent ✓\n\n${this.previewText(plan).replace(/^Ready to send:\n\n/, '')}`);
     const round: Round = { n, broadcast: plan.broadcast, group: null, acked: new Set(), tasks: [] };
     this.round = round;
+    let sends = 0;
     if (plan.broadcast && config.teamChatId != null) {
       round.group = await sendText(api, config.teamChatId, this.groupText(round), this.ackKeyboard(n));
+      sends += 1;
+      this.core.log(`assign: round ${n} send ${sends} → work group, msg ${round.group.messageId}`);
     }
     for (const t of plan.personal) {
       const person = this.personOf(t.key);
       const task: Task = { person, text: t.text, short: t.short, messages: [], taken: false, remindedAt: null };
       round.tasks.push(task);
       const chat = roster.chatOf(person);
-      if (chat != null) task.messages.push(await sendText(api, chat, this.taskText(task, false), this.takeKeyboard(n, person)));
+      if (chat != null) {
+        const ref = await sendText(api, chat, this.taskText(task, false), this.takeKeyboard(n, person));
+        task.messages.push(ref);
+        sends += 1;
+        this.core.log(`assign: round ${n} send ${sends} → ${person.key} (private), msg ${ref.messageId}`);
+      }
     }
     this.core.log(`assign: round ${n} sent, group ${round.group ? round.group.messageId : 'none'}, dm ${round.tasks.filter((t) => t.messages.length).length}`);
+    this.core.log(`assign: round ${n}: ${sends} send${sends === 1 ? '' : 's'}`);
+    const only = !round.group && round.tasks.length === 1 && round.tasks[0]!.messages.length ? round.tasks[0]! : null;
+    if (only) {
+      // Cold start, one person: the lens first says it went, then the usual summary.
+      this.view = 'sent';
+      this.core.lens.show({ kind: 'notice', icon: 'chat', title: `Sent ✓ · ${only.person.name}`, lines: [only.short] }, this);
+      runLater(this.core, SENT_HOLD_MS, () => {
+        if (this.view !== 'sent' || this.round !== round) return;
+        this.view = 'team';
+        // refresh, not show: if another moment took the lens meanwhile, it keeps it.
+        this.core.lens.refresh(this.id, this.teamFrame(round), this.tapHint(round));
+      });
+    } else {
+      this.showTeam(round);
+    }
+    return true;
+  }
+
+  private showTeam(round: Round): void {
     this.view = 'team';
     this.core.lens.show(this.teamFrame(round), this, this.tapHint(round));
-    return true;
   }
 
   async cancel(n: number): Promise<boolean> {

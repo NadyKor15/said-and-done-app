@@ -56,6 +56,13 @@ export function demoPeople(): PersonConfig[] {
 
 export const DAYCARE = { name: 'Daycare', lat: 25.7743, lon: -80.1937, radiusM: 80 };
 
+export const DEMO_KIDS = [{ name: 'Ronan', aliases: ['Ронан', 'Ронана'] }];
+
+/** Names for the widget preview when the server runs without a config. */
+export function demoPreviewNames(): { kid: string; place: string; family: string[] } {
+  return { kid: DEMO_KIDS[0]!.name, place: DAYCARE.name, family: FAMILY.map(([, name]) => name) };
+}
+
 export function demoConfig(): DayConfig {
   return {
     owner: { telegramId: OWNER.id, name: OWNER.first_name },
@@ -103,14 +110,14 @@ export interface Demo {
   button(chatId: number, prefix: string): { chatId: number; messageId: number; data: string };
 }
 
-export function buildDemo(opts: { planner?: Planner; start?: string } = {}): Demo {
+export function buildDemo(opts: { planner?: Planner; start?: string; later?: (ms: number, fn: () => void) => void } = {}): Demo {
   const clock = new FakeClock(`${DEMO_DATE}T${opts.start ?? '09:00'}:00${ZONE_OFFSET}`);
   const api = new MemoryBotApi(clock);
   const lens = new LensHub(clock);
   const log: string[] = [];
   const app = new SaidAndDone(
-    { api, clock, planner: opts.planner ?? new RulePlanner(), roster: new Roster(demoPeople()), lens, config: demoConfig(), log: (l) => log.push(l) },
-    { kids: [{ name: 'Ronan', aliases: ['Ронан', 'Ронана'] }] },
+    { api, clock, planner: opts.planner ?? new RulePlanner(), roster: new Roster(demoPeople()), lens, config: demoConfig(), log: (l) => log.push(l), later: opts.later },
+    { kids: DEMO_KIDS },
   );
   return {
     clock,

@@ -59,3 +59,50 @@ export function createLocalStt(opts: LocalSttOptions): SpeechToText {
     },
   };
 }
+
+/** Audio from the glasses mic (Even Hub SDK audioEvent): 16 kHz, mono, signed 16-bit little-endian. */
+export const PCM_RATE = 16_000;
+export const PCM_BYTES_PER_SECOND = PCM_RATE * 2;
+
+/** A WAV header in front of raw PCM (16 kHz mono s16le by default). */
+export function pcmToWav(pcm: Uint8Array, rate = PCM_RATE): Buffer {
+  const header = Buffer.alloc(44);
+  header.write('RIFF', 0, 'ascii');
+  header.writeUInt32LE(36 + pcm.length, 4);
+  header.write('WAVE', 8, 'ascii');
+  header.write('fmt ', 12, 'ascii');
+  header.writeUInt32LE(16, 16); // fmt chunk size
+  header.writeUInt16LE(1, 20); // PCM
+  header.writeUInt16LE(1, 22); // mono
+  header.writeUInt32LE(rate, 24);
+  header.writeUInt32LE(rate * 2, 28); // byte rate
+  header.writeUInt16LE(2, 32); // block align
+  header.writeUInt16LE(16, 34); // bits per sample
+  header.write('data', 36, 'ascii');
+  header.writeUInt32LE(pcm.length, 40);
+  return Buffer.concat([header, pcm]);
+}
+
+export interface PcmToText {
+  fromPcm(pcm: Uint8Array): Promise<string>;
+}
+
+/**
+ * Speech to text for the glasses mic: the PCM goes to a WAV in a private temp folder only for the
+ * time the recognizer reads it, then the folder is deleted (also on errors).
+ */
+export function createPcmStt(opts: { run?: (file: string) => Promise<string>; timeoutMs?: number } = {}): PcmToText {
+  const run = opts.run ?? runCommand('stt-local', opts.timeoutMs ?? 120_000);
+  return {
+    async fromPcm(pcm: Uint8Array): Promise<string> {
+      const dir = await mkdtemp(join(tmpdir(), 'said-and-done-lens-'));
+      try {
+        const audio = join(dir, 'lens.wav');
+        await writeFile(audio, pcmToWav(pcm), { mode: 0o600 });
+        return (await run(audio)).trim();
+      } finally {
+        await rm(dir, { recursive: true, force: true });
+      }
+    },
+  };
+}

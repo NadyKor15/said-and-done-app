@@ -4,7 +4,7 @@
 // otherwise only upgrade the texts and images that changed.
 
 export type ImageRef =
-  | { kind: 'icon'; icon: 'team' | 'chat' | 'bell' | 'boy' | 'car' }
+  | { kind: 'icon'; icon: 'team' | 'chat' | 'bell' | 'boy' | 'car' | 'mic' }
   | { kind: 'blocks'; filled: number; total: number }
   | { kind: 'option'; label: string; selected: boolean };
 
@@ -40,6 +40,8 @@ export interface LensLayout {
 export interface LensState {
   seq: number;
   tap: string | null;
+  /** The server's frame kind ("idle", "team", …); null if it did not say. */
+  kind?: string | null;
   layout: LensLayout;
 }
 
@@ -86,7 +88,7 @@ function parseBox(v: unknown): v is Omit<TextBox, 'text'> {
 function parseImageRef(v: unknown): ImageRef | null {
   const r = v as Record<string, unknown> | null;
   if (!r || typeof r !== 'object') return null;
-  if (r.kind === 'icon' && ['team', 'chat', 'bell', 'boy', 'car'].includes(r.icon as string)) return { kind: 'icon', icon: r.icon as 'team' };
+  if (r.kind === 'icon' && ['team', 'chat', 'bell', 'boy', 'car', 'mic'].includes(r.icon as string)) return { kind: 'icon', icon: r.icon as 'team' };
   if (r.kind === 'blocks' && num(r.filled) && num(r.total)) return { kind: 'blocks', filled: r.filled as number, total: r.total as number };
   if (r.kind === 'option' && typeof r.label === 'string' && typeof r.selected === 'boolean') return { kind: 'option', label: r.label, selected: r.selected };
   return null;
@@ -110,7 +112,8 @@ export function parseLensState(value: unknown): LensState | null {
     images.push({ ...(i as ImageBox), image });
   }
   if (texts.filter((t) => t.capture).length !== 1) return null;
-  return { seq: v.seq as number, tap: typeof v.tap === 'string' ? v.tap : null, layout: { texts, images } };
+  const frame = v.frame as Record<string, unknown> | undefined;
+  return { seq: v.seq as number, tap: typeof v.tap === 'string' ? v.tap : null, kind: typeof frame?.kind === 'string' ? frame.kind : null, layout: { texts, images } };
 }
 
 /** Same containers in the same places (content may differ). */
@@ -173,3 +176,62 @@ export function imageContainer(i: ImageBox) {
 }
 
 export type LensAction = 'click' | 'up' | 'down';
+
+// ------------------------------------------------------------------ voice from the glasses mic
+
+/** SDK audioEvent: 16 kHz mono s16le, 100 ms (3200 bytes) per event. */
+export const PCM_BYTES_PER_SECOND = 32_000;
+/** One phrase at most (the server cuts there too). */
+export const MAX_RECORD_MS = 30_000;
+/** Chunks go to the server about twice a second. */
+export const CHUNK_BYTES = PCM_BYTES_PER_SECOND / 2;
+
+/** Joins byte arrays (audio events) into one. */
+export function concatBytes(parts: Uint8Array[]): Uint8Array {
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let at = 0;
+  for (const p of parts) {
+    out.set(p, at);
+    at += p.length;
+  }
+  return out;
+}
+
+/** URL of one chunk of a recording. */
+export function audioUrl(server: string, session: string, seq: number, opts: { end?: boolean; via?: 'hold' | 'tap' } = {}): string {
+  const q = new URLSearchParams({ session, seq: String(seq) });
+  if (opts.end) q.set('end', '1');
+  if (opts.via) q.set('via', opts.via);
+  return `${server}/lens/audio?${q}`;
+}
+
+/**
+ * What a touch does with the mic: long press starts, release stops (push to talk); a tap starts
+ * only on the idle frame (nothing else to do there) and stops any recording.
+ */
+export function micAction(input: 'long_press' | 'long_press_release' | 'click', recording: boolean, frameKind: string | null | undefined): 'start-hold' | 'start-tap' | 'stop' | 'pass' {
+  if (input === 'long_press') return recording ? 'pass' : 'start-hold';
+  if (input === 'long_press_release') return recording ? 'stop' : 'pass';
+  if (recording) return 'stop';
+  return frameKind === 'idle' ? 'start-tap' : 'pass';
+}
+
+/**
+ * audioPcm as the host sends it: the SDK types it Uint8Array, but its own note says that after
+ * JSON it is often number[] or a base64 string. Anything else → empty.
+ */
+export function pcmBytes(v: unknown): Uint8Array {
+  if (v instanceof Uint8Array) return v;
+  if (Array.isArray(v)) return Uint8Array.from(v as number[]);
+  if (typeof v === 'string' && v) {
+    try {
+      const bin = atob(v);
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    } catch {
+      return new Uint8Array(0);
+    }
+  }
+  return new Uint8Array(0);
+}

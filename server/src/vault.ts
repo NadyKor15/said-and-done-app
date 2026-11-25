@@ -80,3 +80,13 @@ export async function getBotToken(cfg: VaultConfig = DEFAULT_VAULT): Promise<str
   if (!/^\d+:[A-Za-z0-9_-]{20,}$/.test(token)) throw new Error(`vault secret ${cfg.key} does not look like a bot token`);
   return token;
 }
+
+/** Key for /lens/* (the glasses app sends it): vault-project /vault-path LENS_KEY. Never logged. */
+export const LENS_KEY_NAME = 'LENS_KEY';
+
+export async function getLensKey(cfg: VaultConfig = { ...DEFAULT_VAULT, key: LENS_KEY_NAME }): Promise<string> {
+  const cred = await readKeychainCredential();
+  const key = await fetchSecret(cfg, cred);
+  if (!/^[A-Za-z0-9_-]{32,}$/.test(key)) throw new Error(`vault secret ${cfg.key} is not a long url-safe key`);
+  return key;
+}

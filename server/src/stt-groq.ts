@@ -9,6 +9,7 @@
 
 import { readFile } from 'node:fs/promises';
 import { basename, extname } from 'node:path';
+import { snapNames } from './name-snap.ts';
 
 export const STT_LANGUAGES = ['auto', 'en', 'ru'] as const;
 export type SttLanguage = (typeof STT_LANGUAGES)[number];
@@ -123,5 +124,23 @@ export function chooseStt(
       deps.log?.(`stt: parakeet-v2(en) local: ${why} → groq`);
       return groq(file);
     },
+  };
+}
+
+/**
+ * Name snapping on the local recognizer's text (config sttEnglish.nameSnap; `people` null = off, the
+ * recognizer is returned as is). Logs how many names were snapped, never the words.
+ */
+export function withNameSnap(
+  run: RunStt,
+  people: Array<{ name: string; aliases?: string[] }> | null,
+  log?: (line: string) => void,
+): RunStt {
+  if (!people) return run;
+  const roster = people.map((p) => ({ name: p.name, labels: p.aliases ?? [] }));
+  return async (file) => {
+    const r = snapNames(await run(file), roster);
+    if (r.replaced.length || r.marked.length) log?.(`stt: name snap ${r.replaced.length} replaced, ${r.marked.length} marked`);
+    return r.text;
   };
 }

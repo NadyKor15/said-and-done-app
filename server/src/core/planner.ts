@@ -106,9 +106,59 @@ export class RulePlanner implements Planner {
   }
 }
 
-export function splitByRules(phrase: string, team: TeamRef[]): AssignmentPlan {
+/** Verbs she gives an errand with. Used to read "Oleg call Jane" (no comma) as an address. */
+export const ERRAND_VERBS = new Set(
+  ('call meet send check buy pick bring take get book print answer reply pay order ship cancel move tell ask text ' +
+    'email stay feed fix sign prepare confirm remind collect drop drive go come wait finish update post write find ' +
+    'make put give help clean cook schedule review approve deliver return start stop phone ring grab handle sort ' +
+    'arrange invite let keep watch look follow open close load').split(' '),
+);
+
+/**
+ * Forms that speech to text writes for the base form because they SOUND almost the same: the regular past
+ * ending (-ed / -d: "call Jane" heard as "called Jane") and a final d↔t ("send" heard as "sent").
+ * Forms with a different vowel ("took", "wrote", "gave") are real past tense and are never read as errands.
+ */
+const SOUNDS_LIKE_BASE: Record<string, string> = { sent: 'send', spent: 'spend', lent: 'lend', built: 'build' };
+
+/** The base form if `word` is an errand verb in any form, else null. */
+export function errandBase(word: string): string | null {
+  const w = word.toLowerCase();
+  if (ERRAND_VERBS.has(w)) return w;
+  if (SOUNDS_LIKE_BASE[w] && ERRAND_VERBS.has(SOUNDS_LIKE_BASE[w])) return SOUNDS_LIKE_BASE[w];
+  for (const [end, add] of [['ed', ''], ['ed', 'e'], ['d', ''], ['ied', 'y'], ['ped', ''], ['ked', ''], ['ted', ''], ['ned', '']] as const) {
+    if (w.length > end.length + 1 && w.endsWith(end)) {
+      const stem = w.slice(0, -end.length) + add;
+      if (ERRAND_VERBS.has(stem)) return stem;
+    }
+  }
+  return null;
+}
+
+/**
+ * Address forms without punctuation, at the start of the phrase or of a sentence, only for a roster name
+ * or alias and only before an errand verb:
+ *   "Oleg call Jane" / "Tell Anya print the labels" → "Oleg, call Jane" / "Tell Anya, print the labels";
+ *   "Oleg called Jane" / "Oleg sent the invoice"   → "Oleg, call Jane" / "Oleg, send the invoice"
+ * (right after the addressee a form that sounds like the base is read as the errand: speech to text writes
+ * "called" for "call"). "Oleg is waiting", "Oleg took the call", "Mike already took it" stay as they are.
+ */
+export function markAddresses(phrase: string, labels: string[]): string {
+  if (!labels.length) return phrase;
+  const names = [...labels].sort((a, b) => b.length - a.length).map(escapeRegExp).join('|');
+  const re = new RegExp(`(^|[.!?;\\n]\\s*)((?:tell\\s+)?)(${names})[ \\t]+([\\p{L}']+)`, 'giu');
+  return phrase.replace(re, (all, lead: string, tell: string, name: string, verb: string) => {
+    const base = errandBase(verb);
+    if (!base) return all;
+    const word = base === verb.toLowerCase() ? verb : /^[A-Z]/.test(verb) ? capitalize(base) : base;
+    return `${lead}${tell}${name}, ${word}`;
+  });
+}
+
+export function splitByRules(phrase: string, team: TeamRef[], opts: { addressRules?: boolean } = {}): AssignmentPlan {
   const people = new Map<string, TeamRef>();
   for (const t of team) for (const label of [t.name, ...t.aliases]) people.set(label.toLowerCase(), t);
+  if (opts.addressRules !== false) phrase = markAddresses(phrase, [...people.keys()]);
   const labels = [...BROADCAST_LABELS, ...people.keys()].sort((a, b) => b.length - a.length).map(escapeRegExp);
   // A marker starts the phrase or a sentence: "Oleg: …", "Tell Anya, …", "Олегу лично: …".
   const marker = new RegExp(`(?:^|(?<=[.!?;\\n]))\\s*(?:tell\\s+)?(${labels.join('|')})(?:\\s+(?:personally|лично))?\\s*[:,—–-]\\s*`, 'giu');

@@ -21,6 +21,8 @@ export interface SttEnglish {
   engine: 'groq' | 'local-then-groq';
   localModel: string | null;
   localRevision: string | null;
+  /** After the local recognizer only: snap misheard roster names (server/src/name-snap.ts). Off by default. */
+  nameSnap: boolean;
 }
 
 function need(cond: unknown, what: string): asserts cond {
@@ -47,6 +49,7 @@ export function parseConfig(raw: unknown): AppConfig {
   need(se.localModel === undefined || (typeof se.localModel === 'string' && /^[\w.-]+\/[\w.-]+$/.test(se.localModel)), 'sttEnglish.localModel must be a Hugging Face repo "owner/name"');
   need(se.localRevision === undefined || (typeof se.localRevision === 'string' && /^[0-9a-f]{40}$/.test(se.localRevision)), 'sttEnglish.localRevision must be a full commit sha (40 hex)');
   need(se.engine !== 'local-then-groq' || (se.localModel && se.localRevision), 'sttEnglish local-then-groq needs localModel and localRevision');
+  need(se.nameSnap === undefined || typeof se.nameSnap === 'boolean', 'sttEnglish.nameSnap must be true or false');
   new Intl.DateTimeFormat('en-US', { timeZone: c.timeZone }); // throws on an unknown zone
   return {
     day: {
@@ -64,7 +67,7 @@ export function parseConfig(raw: unknown): AppConfig {
     people: c.people as PersonConfig[],
     kids: Array.isArray(c.kids) ? (c.kids as KidConfig[]) : [],
     sttLanguage: (c.sttLanguage as SttLanguage | undefined) ?? 'auto',
-    sttEnglish: { engine: se.engine ?? 'groq', localModel: se.localModel ?? null, localRevision: se.localRevision ?? null },
+    sttEnglish: { engine: se.engine ?? 'groq', localModel: se.localModel ?? null, localRevision: se.localRevision ?? null, nameSnap: se.nameSnap === true },
   };
 }
 

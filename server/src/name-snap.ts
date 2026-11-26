@@ -1,14 +1,15 @@
-// PROTOTYPE (branch sdstt-names, not wired into the bot): after the local English recognizer
+// Off by default (config sttEnglish.nameSnap). After the local English recognizer
 // (parakeet v2) a name of someone in the roster can come out as a near-sounding non-word
 // ("Oleg" → "Alyaq") and the address punctuation can be lost ("… personally Anya Meet the courier").
 // The planner then finds nobody. This pass:
 //   1. snaps a capitalized NON-dictionary word in an address position to the one roster name with the
 //      same sound key (no candidate or two candidates → untouched);
-//   2. restores the address marker for a roster name: at a sentence start without "," / ":" → "Name, …";
-//      in the middle of a sentence and followed by a Capitalized word → new sentence "… . Name, …".
+//   2. a roster name inside a sentence before a Capitalized errand verb starts a new sentence
+//      ("… personally Anya Meet …" → "… personally. Anya, Meet …"); sentence starts are read by the planner.
 // Ordinary words (in the system word list) are never replaced. Without a word list nothing is snapped.
 
 import { existsSync, readFileSync } from 'node:fs';
+import { ERRAND_VERBS, errandBase } from './core/planner.ts';
 
 export interface SnapName {
   /** What to write: the roster name. */
@@ -75,27 +76,6 @@ export function loadSystemWords(path = '/usr/share/dict/words'): Set<string> | n
 
 const SENTENCE_END = /[.!?;]\s*$/;
 
-/**
- * Verbs she uses to give an errand. A name gets an address marker only before one of these, in the base
- * form ("Oleg call Jane" → "Oleg, call Jane"); "Oleg is waiting", "Mike took it" stay as they are.
- */
-export const ERRAND_VERBS = new Set(
-  ('call meet send check buy pick bring take get book print answer reply pay order ship cancel move tell ask text ' +
-    'email stay feed fix sign prepare confirm remind collect drop drive go come wait finish update post write find ' +
-    'make put give help clean cook schedule review approve deliver return start stop phone ring grab handle sort ' +
-    'arrange invite let keep watch look follow open close load').split(' '),
-);
-
-/** "called" → "call", "picks" → "pick": the base form if it is an errand verb, else null. */
-function errandStem(word: string): string | null {
-  const w = word.toLowerCase();
-  if (ERRAND_VERBS.has(w)) return w;
-  for (const [end, add] of [['ed', ''], ['ed', 'e'], ['d', ''], ['s', ''], ['es', ''], ['ing', ''], ['ing', 'e']] as const) {
-    if (w.length > end.length + 1 && w.endsWith(end) && ERRAND_VERBS.has(w.slice(0, -end.length) + add)) return w.slice(0, -end.length) + add;
-  }
-  return null;
-}
-
 /** An ordinary English word: in the list as is, or after taking off a common ending (called, making, stops, I'm). */
 export function isOrdinary(word: string, words: Set<string>): boolean {
   const w = word.toLowerCase().replace(/'(s|m|re|ve|ll|d|t)$/, '');
@@ -127,7 +107,7 @@ export function snapNames(text: string, roster: SnapName[], words: Set<string> |
   const strongAddress = (i: number) =>
     /^\s*[,:]/.test(toks[i]!.after) ||
     (i > 0 && toks[i - 1]!.w.toLowerCase() === 'tell') ||
-    (startOf(i) && i + 1 < toks.length && /^\s+$/.test(toks[i]!.after) && errandStem(toks[i + 1]!.w) !== null);
+    (startOf(i) && i + 1 < toks.length && /^\s+$/.test(toks[i]!.after) && errandBase(toks[i + 1]!.w) !== null);
 
   // 1. snap
   if (words) {
@@ -143,25 +123,18 @@ export function snapNames(text: string, roster: SnapName[], words: Set<string> |
     }
   }
 
-  // 2. address markers for roster names, only before an errand verb. The base form is needed, except
-  //    right after a name snapped in step 1: that stretch was misheard, so "called" counts as "call".
-  const snapped = new Set<number>();
-  for (let i = 0, k = 0; i < toks.length && k < replaced.length; i++) if (toks[i]!.w === replaced[k]![1] && replaced[k]) (snapped.add(i), k++);
-  for (let i = 0; i < toks.length; i++) {
+  // 2. a roster name inside a sentence, without punctuation, before a Capitalized errand verb
+  //    ("… personally Anya Meet the courier") starts a new sentence: "… personally. Anya, Meet …".
+  //    At a sentence start the planner reads "Oleg call…" / "Oleg called…" itself (markAddresses).
+  for (let i = 1; i < toks.length - 1; i++) {
     const t = toks[i]!;
     const p = isLabel(t.w);
-    if (!p || /^\s*[,:]/.test(t.after) || i === toks.length - 1 || SENTENCE_END.test(t.after) || !/^\s+$/.test(t.after)) continue;
     const next = toks[i + 1]!;
-    const verb = ERRAND_VERBS.has(next.w.toLowerCase()) || (snapped.has(i) && errandStem(next.w) !== null);
-    if (!verb || !words) continue;
-    if (startOf(i)) {
-      t.after = ', ';
-      marked.push(p.name);
-    } else if (/^[A-Z]/.test(next.w) && /^\s+$/.test(toks[i - 1]!.after)) {
-      toks[i - 1]!.after = '. ';
-      t.after = ', ';
-      marked.push(p.name);
-    }
+    if (!p || !words || startOf(i) || !/^\s+$/.test(t.after) || !/^\s+$/.test(toks[i - 1]!.after)) continue;
+    if (!/^[A-Z]/.test(next.w) || !ERRAND_VERBS.has(next.w.toLowerCase()) || isLabel(next.w)) continue;
+    toks[i - 1]!.after = '. ';
+    t.after = ', ';
+    marked.push(p.name);
   }
   const out = lead + toks.map((t) => t.w + t.after).join('');
   return { text: out, replaced, marked };

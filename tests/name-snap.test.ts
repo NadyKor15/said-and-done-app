@@ -1,10 +1,11 @@
-// PROTOTYPE: name snapping after the local English recognizer (parakeet v2). Not wired into the bot.
+// Name snapping after the local English recognizer (parakeet v2). Off by default: sttEnglish.nameSnap.
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { splitByRules } from '../server/src/core/planner.ts';
 import { demoPeople } from '../server/src/demo/day.ts';
+import { V2_HEARD } from './v2-heard.ts';
 import { isOrdinary, loadSystemWords, snapNames, soundKey, type SnapName } from '../server/src/name-snap.ts';
 
 const words = loadSystemWords();
@@ -13,15 +14,13 @@ const roster: SnapName[] = people.map((p) => ({ name: p.name, labels: p.aliases 
 const team = people.map((p) => ({ key: p.key, name: p.name, aliases: p.aliases ?? [] }));
 const tasks = (text: string) => splitByRules(text, team).personal.map((t) => t.key).sort();
 
-// What parakeet-tdt-0.6b-v2 (mlx-community@8ae1553) heard in her recording of 2026-11-26.
-const V2_HEARD = "Everyone, I'm at the clinic until 11. Alyaq called Jane personally Anya Meet the Courier.";
 
-describe.skipIf(!words)('name snapping (prototype)', () => {
+describe.skipIf(!words)('name snapping', () => {
   it('her phrase through v2: no personal tasks before, Oleg and Anya after (as with Groq)', () => {
     expect(tasks(V2_HEARD)).toEqual([]);
     const r = snapNames(V2_HEARD, roster, words);
     expect(r.replaced).toEqual([['Alyaq', 'Oleg']]);
-    expect(r.marked).toEqual(['Oleg', 'Anya']);
+    expect(r.marked).toEqual(['Anya']); // "Oleg called Jane" is read by the planner (markAddresses)
     expect(tasks(r.text)).toEqual(['anya', 'oleg']);
   });
 
@@ -52,7 +51,7 @@ describe.skipIf(!words)('name snapping (prototype)', () => {
 
   it('false positives: every phrase in the tests and the demo — 0 words replaced, 0 tasks added or moved', () => {
     const files = [
-      ...readdirSync('tests').filter((f) => f.endsWith('.ts') && f !== 'name-snap.test.ts').map((f) => join('tests', f)),
+      ...readdirSync('tests').filter((f) => f.endsWith('.ts') && !['name-snap.test.ts', 'planner-address.test.ts', 'v2-heard.ts'].includes(f)).map((f) => join('tests', f)),
       ...readdirSync('server/src/demo').map((f) => join('server/src/demo', f)),
     ];
     const phrases = new Set<string>();

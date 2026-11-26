@@ -9,7 +9,7 @@
   "widgets": false,
   "lostAfterMin": 5,
   "sttLanguage": "auto",
-  "sttEnglish": { "engine": "groq", "localModel": "mlx-community/parakeet-tdt-0.6b-v2", "localRevision": "8ae155301e23d820d82aa60d24817c900e69e487" },
+  "sttEnglish": { "engine": "groq", "localModel": "mlx-community/parakeet-tdt-0.6b-v2", "localRevision": "8ae155301e23d820d82aa60d24817c900e69e487", "nameSnap": false },
   "kids": [{ "name": "Ronan", "aliases": ["Ронан", "Ронана"] }],
   "people": [
     { "key": "oleg", "name": "Oleg", "circle": "team", "aliases": ["Олег", "Олегу"], "startCode": "oleg-x1" },

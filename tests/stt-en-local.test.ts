@@ -1,12 +1,13 @@
 // English on this Mac (parakeet v2, pinned snapshot, offline), Groq only when it fails.
 
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseConfig } from '../server/src/config.ts';
 import { createParakeetLocal, snapshotDir, type ExecFileFn } from '../server/src/stt-en-local.ts';
-import { chooseStt } from '../server/src/stt-groq.ts';
+import { chooseStt, withNameSnap } from '../server/src/stt-groq.ts';
+import { V2_HEARD, V2_SNAPPED } from './v2-heard.ts';
 import { createPcmStt, PCM_BYTES_PER_SECOND } from '../server/src/stt-local.ts';
 import { readFileSync } from 'node:fs';
 
@@ -118,10 +119,30 @@ describe('config: sttEnglish', () => {
   const base = JSON.parse(readFileSync(new URL('../said-and-done.example.json', import.meta.url), 'utf8'));
   it('defaults to groq; local-then-groq needs a repo and a full commit sha', () => {
     const { sttEnglish: _d, ...noEn } = base;
-    expect(parseConfig(noEn).sttEnglish).toEqual({ engine: 'groq', localModel: null, localRevision: null });
-    expect(parseConfig({ ...base, sttEnglish: { engine: 'local-then-groq', localModel: MODEL, localRevision: REV } }).sttEnglish).toEqual({ engine: 'local-then-groq', localModel: MODEL, localRevision: REV });
+    expect(parseConfig(noEn).sttEnglish).toEqual({ engine: 'groq', localModel: null, localRevision: null, nameSnap: false });
+    expect(parseConfig({ ...base, sttEnglish: { engine: 'local-then-groq', localModel: MODEL, localRevision: REV } }).sttEnglish).toEqual({ engine: 'local-then-groq', localModel: MODEL, localRevision: REV, nameSnap: false });
+    expect(parseConfig({ ...base, sttEnglish: { engine: 'local-then-groq', localModel: MODEL, localRevision: REV, nameSnap: true } }).sttEnglish.nameSnap).toBe(true);
+    expect(() => parseConfig({ ...base, sttEnglish: { nameSnap: 'yes' } })).toThrow('nameSnap must be true or false');
     expect(() => parseConfig({ ...base, sttEnglish: { engine: 'local-then-groq', localModel: MODEL } })).toThrow('needs localModel and localRevision');
     expect(() => parseConfig({ ...base, sttEnglish: { engine: 'local-then-groq', localModel: MODEL, localRevision: 'main' } })).toThrow('full commit sha');
     expect(() => parseConfig({ ...base, sttEnglish: { engine: 'whisper' } })).toThrow('groq or local-then-groq');
+  });
+});
+
+describe('withNameSnap (sttEnglish.nameSnap)', () => {
+  const heard = V2_HEARD;
+  const people = [{ name: 'Oleg', aliases: ['Олег'] }, { name: 'Anya', aliases: ['Аня'] }];
+  it('off (null): the text is returned untouched and nothing is logged', async () => {
+    const lines: string[] = [];
+    const run = async () => heard;
+    expect(withNameSnap(run, null, (l) => lines.push(l))).toBe(run);
+    expect(await withNameSnap(run, null)('/x')).toBe(heard);
+    expect(lines).toEqual([]);
+  });
+  it.skipIf(!existsSync('/usr/share/dict/words'))('on: misheard name snapped, a count in the log, never the words', async () => {
+    const lines: string[] = [];
+    const out = await withNameSnap(async () => heard, people, (l) => lines.push(l))('/x');
+    expect(out).toBe(V2_SNAPPED);
+    expect(lines).toEqual(['stt: name snap 1 replaced, 1 marked']);
   });
 });

@@ -31,7 +31,7 @@ import { LensAudio } from './lens-audio.ts';
 import { poll, type UpdateType } from './poller.ts';
 import { loadRosterState, saveRosterState } from './state-file.ts';
 import { createParakeetLocal, DEFAULT_HF_HOME, snapshotDir } from './stt-en-local.ts';
-import { chooseStt, createGroqStt } from './stt-groq.ts';
+import { chooseStt, createGroqStt, withNameSnap } from './stt-groq.ts';
 import { createLocalStt, createPcmStt, runCommand } from './stt-local.ts';
 import { createBotApi } from './telegram.ts';
 import { getBotToken, getGroqKey, getLensKey } from './vault.ts';
@@ -113,7 +113,7 @@ if (values.demo) {
     const voice = chooseStt(cfg.sttLanguage, {
       local: runCommand('stt-local', 120_000),
       groq: (onSend) => createGroqStt({ getKey: getGroqKey, language: 'en', onSend }),
-      localEn: en.engine === 'local-then-groq' ? createParakeetLocal({ model: en.localModel!, revision: en.localRevision! }) : undefined,
+      localEn: en.engine === 'local-then-groq' ? withNameSnap(createParakeetLocal({ model: en.localModel!, revision: en.localRevision! }), en.nameSnap ? cfg.people : null, log) : undefined,
       log,
     });
     const stt = values.stt === 'local' ? createLocalStt({ api, token, run: voice.run }) : undefined;

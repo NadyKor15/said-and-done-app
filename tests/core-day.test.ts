@@ -31,6 +31,12 @@ describe('her words pick the moment', () => {
     expect(parsePickup('Кто заберёт Ронана в 16:30?', kids)).toEqual({ kid: 'Ronan', at: '16:30' });
     expect(parsePickup('Who will pick up Mia by 5?', kids)).toEqual({ kid: 'Mia', at: '5' });
     expect(parsePickup('Pick up milk', kids)).toBeNull();
+    // what speech to text actually writes for "at four thirty" (live take 26.11: the card said "at 4")
+    expect(parsePickup('Who picks up Ronan at 4.30?', kids)).toEqual({ kid: 'Ronan', at: '4:30' });
+    expect(parsePickup('Who picks up Ronan at 4 30?', kids)).toEqual({ kid: 'Ronan', at: '4:30' });
+    expect(parsePickup('Who picks up Ronan at four thirty?', kids)).toEqual({ kid: 'Ronan', at: '4:30' });
+    expect(parsePickup('Who picks up Ronan at four?', kids)).toEqual({ kid: 'Ronan', at: '4' });
+    expect(parsePickup('Кто заберёт Ронана в 16.30?', kids)).toEqual({ kid: 'Ronan', at: '16:30' });
   });
 });
 

@@ -64,13 +64,31 @@ export function describeUpdate(u: TgUpdate): string {
 
 /** "Who picks up Ronan at 4:30?" / "Кто заберёт Ронана в 16:30?" → kid and time. */
 export function parsePickup(text: string, kids: KidConfig[] = []): { kid: string; at: string | null } | null {
-  const en = /\bwho(?:'s|\s+is|\s+will|\s+can)?\s+pick(?:s|ing)?\s+up\s+(\p{L}+)(?:\s+(?:at|by)\s+(\d{1,2}(?::\d{2})?))?/iu.exec(text);
-  const ru = /кто\s+(?:заберёт|заберет|забирает)\s+(\p{L}+)(?:\s+(?:в|к)\s+(\d{1,2}(?::\d{2})?))?/iu.exec(text);
+  // Speech to text writes the same time as "4:30", "4.30", "4 30" or "four thirty"; all become "4:30".
+  const time = String.raw`(\d{1,2}(?:[:.\s]\d{2})?|(?:${HOUR_WORDS})(?:\s+(?:${MINUTE_WORDS}))?)\b`;
+  const en = new RegExp(String.raw`\bwho(?:'s|\s+is|\s+will|\s+can)?\s+pick(?:s|ing)?\s+up\s+(\p{L}+)(?:\s+(?:at|by)\s+${time})?`, 'iu').exec(text);
+  const ru = /кто\s+(?:заберёт|заберет|забирает)\s+(\p{L}+)(?:\s+(?:в|к)\s+(\d{1,2}(?:[:.]\d{2})?))?/iu.exec(text);
   const m = en ?? ru;
   if (!m) return null;
   const word = m[1]!.toLowerCase();
   const kid = kids.find((k) => k.name.toLowerCase() === word || (k.aliases ?? []).some((a) => a.toLowerCase() === word));
-  return { kid: kid?.name ?? capitalize(m[1]!), at: m[2] ?? null };
+  return { kid: kid?.name ?? capitalize(m[1]!), at: m[2] ? normalizeTime(m[2]) : null };
+}
+
+const HOURS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+const MINUTES: Record<string, string> = { fifteen: '15', thirty: '30', 'forty-five': '45', 'forty five': '45', 'o\'clock': '' };
+const HOUR_WORDS = HOURS.join('|');
+const MINUTE_WORDS = Object.keys(MINUTES).join('|');
+
+/** "4.30" / "4 30" / "four thirty" → "4:30"; "4" and "four" → "4". */
+function normalizeTime(raw: string): string {
+  const t = raw.trim().toLowerCase();
+  const digits = /^(\d{1,2})(?:[:.\s](\d{2}))?$/.exec(t);
+  if (digits) return digits[2] ? `${digits[1]}:${digits[2]}` : digits[1]!;
+  const [h, ...rest] = t.split(/\s+/);
+  const hour = String(HOURS.indexOf(h!) + 1);
+  const min = MINUTES[rest.join(' ')];
+  return min ? `${hour}:${min}` : hour;
 }
 
 /** Her /start hint, with the first team member and the first kid of the config. */

@@ -44,6 +44,7 @@ describe('planner: address forms without punctuation', () => {
     'Max 20 calls in 5 seconds',
     'Mic taps first',
     'Please ask Oleg to call Jane.', // not at a sentence start: unchanged
+    'I think Oleg called Jane yesterday.', // a name inside a sentence: a story, not an errand
   ])('no new task: %s', (phrase) => {
     expect(markAddresses(phrase, team.flatMap((t) => [t.name, ...t.aliases]))).toBe(phrase);
     expect(keys(phrase)).toEqual(keys(phrase, false));

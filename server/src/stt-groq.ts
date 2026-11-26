@@ -82,18 +82,46 @@ export interface SttChoice {
 }
 
 /**
- * The recognizer for a language. `local` is the old path (stt-local); `groq` is built only for "en" and
- * gets `onSend`, which it calls right before the audio leaves the machine: that moment logs
+ * The recognizer for a language. `local` is the old path (stt-local, parakeet v3); `groq` is built only
+ * for "en" and gets `onSend`, which it calls right before the audio leaves the machine: that moment logs
  * `stt: groq(en) cloud` (never the words) and calls `onCloud` once (for "Sent to cloud AI today").
+ * With `localEn` (parakeet v2, English only, on this Mac), "en" tries it first and logs
+ * `stt: parakeet-v2(en) local` (+0 cloud); Groq runs only if it fails, times out or hears nothing.
  */
 export function chooseStt(
   language: SttLanguage,
-  deps: { local: RunStt; groq: (onSend: () => void) => RunStt; log?: (line: string) => void; onCloud?: () => void },
+  deps: {
+    local: RunStt;
+    groq: (onSend: () => void) => RunStt;
+    localEn?: RunStt;
+    log?: (line: string) => void;
+    onCloud?: () => void;
+  },
 ): SttChoice {
   if (language !== 'en') return { run: deps.local, label: 'stt-local', cloud: false };
-  const run = deps.groq(() => {
+  const groq = deps.groq(() => {
     deps.log?.('stt: groq(en) cloud');
     deps.onCloud?.();
   });
-  return { run, label: 'groq(en) cloud', cloud: true };
+  const localEn = deps.localEn;
+  if (!localEn) return { run: groq, label: 'groq(en) cloud', cloud: true };
+  return {
+    label: 'parakeet-v2(en) local, groq(en) cloud if it fails',
+    cloud: true,
+    run: async (file) => {
+      let why: string;
+      try {
+        const text = (await localEn(file)).trim();
+        if (text) {
+          deps.log?.('stt: parakeet-v2(en) local');
+          return text;
+        }
+        why = 'nothing recognized';
+      } catch (err) {
+        why = err instanceof Error ? err.message.split('\n')[0]! : 'error';
+      }
+      deps.log?.(`stt: parakeet-v2(en) local: ${why} → groq`);
+      return groq(file);
+    },
+  };
 }

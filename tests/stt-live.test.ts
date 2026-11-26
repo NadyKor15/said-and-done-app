@@ -7,6 +7,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { chooseStt, createGroqStt, type SttLanguage } from '../server/src/stt-groq.ts';
+import { createParakeetLocal } from '../server/src/stt-en-local.ts';
 import { createLocalStt, createPcmStt, runCommand } from '../server/src/stt-local.ts';
 import type { BotApi } from '../server/src/telegram.ts';
 import { getGroqKey } from '../server/src/vault.ts';
@@ -70,12 +71,13 @@ function telegramFrom(file: string) {
   return { api, token: '1:live-test', fetchImpl };
 }
 
-function voice(lang: SttLanguage) {
+function voice(lang: SttLanguage, localV2 = false) {
   const counts = { cloud: 0 };
   const lines: string[] = [];
   const choice = chooseStt(lang, {
     local: runCommand('stt-local', 300_000),
     groq: (onSend) => createGroqStt({ getKey: getGroqKey, language: 'en', onSend }),
+    localEn: localV2 ? createParakeetLocal({ model: 'mlx-community/parakeet-tdt-0.6b-v2', revision: '8ae155301e23d820d82aa60d24817c900e69e487' }) : undefined,
     log: (l) => lines.push(l),
     onCloud: () => counts.cloud++,
   });
@@ -83,6 +85,16 @@ function voice(lang: SttLanguage) {
 }
 
 describe.skipIf(!live)('live speech to text on her recordings', () => {
+  it.skipIf(process.env.SD_STT_LIVE_V2 !== '1')('English from the glasses mic → parakeet v2 on this Mac → Latin, WER ≤ 2; +0 cloud', async () => {
+    const v = voice('en', true);
+    const text = await createPcmStt({ run: v.choice.run }).fromPcm(wavPcm(process.env.SD_STT_LIVE_EN_WAV!));
+    console.log(`LIVE en/glasses v2 local: ${text} | errors ${wordErrors(EN_REF, text)}/${words(EN_REF).length} | ${v.lines.join('; ')}`);
+    expect(v.lines).toEqual(['stt: parakeet-v2(en) local']);
+    expect(latin(text)).toBeGreaterThan(0.95);
+    expect(wordErrors(EN_REF, text)).toBeLessThanOrEqual(2);
+    expect(v.counts.cloud).toBe(0);
+  }, 120_000);
+
   it('English from the glasses mic (PCM) → Groq en → Latin, WER ≤ 2; +1 cloud', async () => {
     const v = voice('en');
     const text = await createPcmStt({ run: v.choice.run }).fromPcm(wavPcm(process.env.SD_STT_LIVE_EN_WAV!));

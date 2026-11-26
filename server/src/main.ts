@@ -6,7 +6,9 @@
 //
 // Speech to text follows "sttLanguage" in the config: "auto"/"ru" (default) = on-device `stt-local`;
 // "en" = Groq whisper-large-v3 with language=en, a CLOUD call (key from the vault, vault-project-stt
-// /vault-path-stt), logged per phrase as `stt: groq(en) cloud`.
+// /vault-path-stt), logged per phrase as `stt: groq(en) cloud`. With "sttEnglish": {"engine":
+// "local-then-groq", "localModel", "localRevision"} English is read first on this Mac by parakeet v2
+// (pinned snapshot from the local cache, `stt: parakeet-v2(en) local`); Groq only when that fails.
 //
 // --lens-key reads LENS_KEY from the vault (vault-project /vault-path): every /lens/* call then
 // needs it. Listening beyond loopback (--host) requires it; /lens/* answers loopback and tailnet only.
@@ -14,6 +16,8 @@
 // One long-polling loop hands every update to the day (server/src/core/day.ts).
 // Logs carry ids, types and sizes only, never message text.
 
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { loadConfig } from './config.ts';
 import { systemClock } from './core/clock.ts';
@@ -26,6 +30,7 @@ import { createHttpServer, isLoopbackOrTailnet, type HttpDeps } from './http.ts'
 import { LensAudio } from './lens-audio.ts';
 import { poll, type UpdateType } from './poller.ts';
 import { loadRosterState, saveRosterState } from './state-file.ts';
+import { createParakeetLocal, DEFAULT_HF_HOME, snapshotDir } from './stt-en-local.ts';
 import { chooseStt, createGroqStt } from './stt-groq.ts';
 import { createLocalStt, createPcmStt, runCommand } from './stt-local.ts';
 import { createBotApi } from './telegram.ts';
@@ -101,9 +106,14 @@ if (values.demo) {
     token = await getBotToken();
     const api = createBotApi({ token });
     if (values.stt !== undefined && values.stt !== 'local') throw new Error('--stt accepts only "local"');
+    const en = cfg.sttEnglish;
+    if (cfg.sttLanguage === 'en' && en.engine === 'local-then-groq' && !existsSync(join(snapshotDir(DEFAULT_HF_HOME, en.localModel!, en.localRevision!), 'model.safetensors'))) {
+      log(`warning: ${en.localModel}@${en.localRevision!.slice(0, 7)} is not in the local cache; English will go to Groq`);
+    }
     const voice = chooseStt(cfg.sttLanguage, {
       local: runCommand('stt-local', 120_000),
       groq: (onSend) => createGroqStt({ getKey: getGroqKey, language: 'en', onSend }),
+      localEn: en.engine === 'local-then-groq' ? createParakeetLocal({ model: en.localModel!, revision: en.localRevision! }) : undefined,
       log,
     });
     const stt = values.stt === 'local' ? createLocalStt({ api, token, run: voice.run }) : undefined;

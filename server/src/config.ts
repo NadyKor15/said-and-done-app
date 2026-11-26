@@ -13,6 +13,14 @@ export interface AppConfig {
   kids: KidConfig[];
   /** Language of her voice: "auto" (default, on-device stt-local as before), "ru" (the same), "en" (Groq, cloud). */
   sttLanguage: SttLanguage;
+  /** English engine: "groq" (default) or "local-then-groq" = parakeet v2 on this Mac, pinned repo + revision, Groq only on failure. */
+  sttEnglish: SttEnglish;
+}
+
+export interface SttEnglish {
+  engine: 'groq' | 'local-then-groq';
+  localModel: string | null;
+  localRevision: string | null;
 }
 
 function need(cond: unknown, what: string): asserts cond {
@@ -34,6 +42,11 @@ export function parseConfig(raw: unknown): AppConfig {
   need(c.kids === undefined || Array.isArray(c.kids), 'kids must be a list');
   for (const k of c.kids ?? []) need(typeof k?.name === 'string' && k.name.trim() && (k.aliases === undefined || (Array.isArray(k.aliases) && k.aliases.every((a: unknown) => typeof a === 'string'))), 'each kid needs a name (aliases: a list of words)');
   need(c.sttLanguage === undefined || (STT_LANGUAGES as readonly unknown[]).includes(c.sttLanguage), `sttLanguage must be one of ${STT_LANGUAGES.join(', ')}`);
+  const se = c.sttEnglish ?? {};
+  need(typeof se === 'object' && (se.engine === undefined || se.engine === 'groq' || se.engine === 'local-then-groq'), 'sttEnglish.engine must be groq or local-then-groq');
+  need(se.localModel === undefined || (typeof se.localModel === 'string' && /^[\w.-]+\/[\w.-]+$/.test(se.localModel)), 'sttEnglish.localModel must be a Hugging Face repo "owner/name"');
+  need(se.localRevision === undefined || (typeof se.localRevision === 'string' && /^[0-9a-f]{40}$/.test(se.localRevision)), 'sttEnglish.localRevision must be a full commit sha (40 hex)');
+  need(se.engine !== 'local-then-groq' || (se.localModel && se.localRevision), 'sttEnglish local-then-groq needs localModel and localRevision');
   new Intl.DateTimeFormat('en-US', { timeZone: c.timeZone }); // throws on an unknown zone
   return {
     day: {
@@ -51,6 +64,7 @@ export function parseConfig(raw: unknown): AppConfig {
     people: c.people as PersonConfig[],
     kids: Array.isArray(c.kids) ? (c.kids as KidConfig[]) : [],
     sttLanguage: (c.sttLanguage as SttLanguage | undefined) ?? 'auto',
+    sttEnglish: { engine: se.engine ?? 'groq', localModel: se.localModel ?? null, localRevision: se.localRevision ?? null },
   };
 }
 

@@ -32,21 +32,21 @@ export type ExecFn = (file: string, args: string[]) => Promise<{ stdout: string 
 
 const execFileAsync: ExecFn = promisify(execFile) as unknown as ExecFn;
 
-export async function readKeychainCredential(exec: ExecFn = execFileAsync): Promise<MachineCredential> {
+export async function readKeychainCredential(exec: ExecFn = execFileAsync, service: string = KEYCHAIN_SERVICE): Promise<MachineCredential> {
   let stdout: string;
   try {
-    ({ stdout } = await exec('security', ['find-generic-password', '-s', KEYCHAIN_SERVICE, '-w']));
+    ({ stdout } = await exec('security', ['find-generic-password', '-s', service, '-w']));
   } catch {
-    throw new Error(`Keychain item "${KEYCHAIN_SERVICE}" not readable (security find-generic-password failed)`);
+    throw new Error(`Keychain item "${service}" not readable (security find-generic-password failed)`);
   }
   let parsed: Partial<MachineCredential>;
   try {
     parsed = JSON.parse(stdout.trim()) as Partial<MachineCredential>;
   } catch {
-    throw new Error(`Keychain item "${KEYCHAIN_SERVICE}" is not JSON`);
+    throw new Error(`Keychain item "${service}" is not JSON`);
   }
   if (!parsed.clientId || !parsed.clientSecret) {
-    throw new Error(`Keychain item "${KEYCHAIN_SERVICE}" has no clientId/clientSecret`);
+    throw new Error(`Keychain item "${service}" has no clientId/clientSecret`);
   }
   return { clientId: parsed.clientId, clientSecret: parsed.clientSecret };
 }
@@ -88,5 +88,26 @@ export async function getLensKey(cfg: VaultConfig = { ...DEFAULT_VAULT, key: LEN
   const cred = await readKeychainCredential();
   const key = await fetchSecret(cfg, cred);
   if (!/^[A-Za-z0-9_-]{32,}$/.test(key)) throw new Error(`vault secret ${cfg.key} is not a long url-safe key`);
+  return key;
+}
+
+/**
+ * Groq key for English speech to text (cloud): project vault-project-stt /vault-path-stt VAULT_KEY_STT,
+ * the free tier — the same place `stt-local --groq` reads. Read with a separate read-only
+ * identity (Keychain KEYCHAIN_ITEM_STT). Never logged.
+ */
+export const GROQ_KEYCHAIN_SERVICE = 'KEYCHAIN_ITEM_STT';
+export const GROQ_VAULT: VaultConfig = {
+  baseUrl: 'https://vault.example.invalid',
+  workspaceId: '00000000-0000-0000-0000-000000000001', // project vault-project-stt
+  environment: 'env',
+  secretPath: '/vault-path-stt',
+  key: 'VAULT_KEY_STT',
+};
+
+export async function getGroqKey(cfg: VaultConfig = GROQ_VAULT): Promise<string> {
+  const cred = await readKeychainCredential(execFileAsync, GROQ_KEYCHAIN_SERVICE);
+  const key = await fetchSecret(cfg, cred);
+  if (!/^[A-Za-z0-9_-]{20,}$/.test(key)) throw new Error(`vault secret ${cfg.key} does not look like an API key`);
   return key;
 }

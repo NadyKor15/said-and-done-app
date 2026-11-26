@@ -4,6 +4,10 @@
 // npm run server -- --config … --stt local --lens-key --audio [--host <tailnet ip>]
 //                                                         + her voice from the glasses mic (POST /lens/audio)
 //
+// Speech to text follows "sttLanguage" in the config: "auto"/"ru" (default) = on-device `stt-local`;
+// "en" = Groq whisper-large-v3 with language=en, a CLOUD call (key from the vault, vault-project-stt
+// /vault-path-stt), logged per phrase as `stt: groq(en) cloud`.
+//
 // --lens-key reads LENS_KEY from the vault (vault-project /vault-path): every /lens/* call then
 // needs it. Listening beyond loopback (--host) requires it; /lens/* answers loopback and tailnet only.
 //
@@ -22,9 +26,10 @@ import { createHttpServer, isLoopbackOrTailnet, type HttpDeps } from './http.ts'
 import { LensAudio } from './lens-audio.ts';
 import { poll, type UpdateType } from './poller.ts';
 import { loadRosterState, saveRosterState } from './state-file.ts';
-import { createLocalStt, createPcmStt } from './stt-local.ts';
+import { chooseStt, createGroqStt } from './stt-groq.ts';
+import { createLocalStt, createPcmStt, runCommand } from './stt-local.ts';
 import { createBotApi } from './telegram.ts';
-import { getBotToken, getLensKey } from './vault.ts';
+import { getBotToken, getGroqKey, getLensKey } from './vault.ts';
 import { assertWidgetFits, loadWidgetHtml } from './widget-html.ts';
 
 const { values } = parseArgs({
@@ -36,13 +41,13 @@ const { values } = parseArgs({
     /** Interface for /lens/*: loopback by default — a tap there can reply as her. */
     host: { type: 'string', default: '127.0.0.1' },
     config: { type: 'string' },
-    /** "local" = voice notes through the on-device `stt-local` command; omitted = voice notes are refused politely. */
+    /** "local" = voice on (engine by config sttLanguage: stt-local, or Groq cloud for "en"); omitted = voice notes are refused politely. */
     stt: { type: 'string' },
     /** Who has joined, kept across restarts (git-ignored). */
     state: { type: 'string', default: 'said-and-done.state.json' },
     /** Read LENS_KEY from the vault; /lens/* then needs it (header x-lens-key or ?key=). */
     'lens-key': { type: 'boolean', default: false },
-    /** Her voice from the glasses mic: POST /lens/audio → stt-local → the same words path as Telegram. */
+    /** Her voice from the glasses mic: POST /lens/audio → speech to text → the same words path as Telegram. */
     audio: { type: 'boolean', default: false },
   },
 });
@@ -96,7 +101,12 @@ if (values.demo) {
     token = await getBotToken();
     const api = createBotApi({ token });
     if (values.stt !== undefined && values.stt !== 'local') throw new Error('--stt accepts only "local"');
-    const stt = values.stt === 'local' ? createLocalStt({ api, token }) : undefined;
+    const voice = chooseStt(cfg.sttLanguage, {
+      local: runCommand('stt-local', 120_000),
+      groq: (onSend) => createGroqStt({ getKey: getGroqKey, language: 'en', onSend }),
+      log,
+    });
+    const stt = values.stt === 'local' ? createLocalStt({ api, token, run: voice.run }) : undefined;
     const statePath = values.state!;
     const roster = new Roster(cfg.people, { onChange: (s) => saveRosterState(statePath, s) });
     const skipped = roster.restore(loadRosterState(statePath));
@@ -105,10 +115,10 @@ if (values.demo) {
       { api, clock: systemClock, planner: new RulePlanner(), roster, lens, config: cfg.day, log },
       { kids: cfg.kids, widgetHtml: () => widgetHtml, stt },
     );
-    log(`voice notes: ${stt ? 'stt-local' : 'off'}`);
+    log(`voice notes: ${stt ? `${voice.label} (sttLanguage ${cfg.sttLanguage})` : 'off'}`);
     if (values.audio) {
-      httpDeps.audio = new LensAudio({ lens, clock: systemClock, stt: createPcmStt(), say: (text) => app.say(text), log });
-      log('voice from the glasses: on (POST /lens/audio, stt-local)');
+      httpDeps.audio = new LensAudio({ lens, clock: systemClock, stt: createPcmStt({ run: voice.run }), say: (text) => app.say(text), log });
+      log(`voice from the glasses: on (POST /lens/audio, ${voice.label})`);
     }
     const ticker = setInterval(() => void app.tick().catch((err: unknown) => log(`tick failed: ${err instanceof Error ? err.message : 'error'}`)), 30_000);
     stop.signal.addEventListener('abort', () => clearInterval(ticker));

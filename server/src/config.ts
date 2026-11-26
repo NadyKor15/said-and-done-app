@@ -5,11 +5,14 @@ import { readFileSync } from 'node:fs';
 import type { DayConfig } from './core/context.ts';
 import type { KidConfig } from './core/day.ts';
 import type { PersonConfig } from './core/roster.ts';
+import { STT_LANGUAGES, type SttLanguage } from './stt-groq.ts';
 
 export interface AppConfig {
   day: DayConfig;
   people: PersonConfig[];
   kids: KidConfig[];
+  /** Language of her voice: "auto" (default, on-device stt-local as before), "ru" (the same), "en" (Groq, cloud). */
+  sttLanguage: SttLanguage;
 }
 
 function need(cond: unknown, what: string): asserts cond {
@@ -30,6 +33,7 @@ export function parseConfig(raw: unknown): AppConfig {
   // kids[] is optional (configs before 25.11 have none); if present, every kid needs a name.
   need(c.kids === undefined || Array.isArray(c.kids), 'kids must be a list');
   for (const k of c.kids ?? []) need(typeof k?.name === 'string' && k.name.trim() && (k.aliases === undefined || (Array.isArray(k.aliases) && k.aliases.every((a: unknown) => typeof a === 'string'))), 'each kid needs a name (aliases: a list of words)');
+  need(c.sttLanguage === undefined || (STT_LANGUAGES as readonly unknown[]).includes(c.sttLanguage), `sttLanguage must be one of ${STT_LANGUAGES.join(', ')}`);
   new Intl.DateTimeFormat('en-US', { timeZone: c.timeZone }); // throws on an unknown zone
   return {
     day: {
@@ -46,6 +50,7 @@ export function parseConfig(raw: unknown): AppConfig {
     },
     people: c.people as PersonConfig[],
     kids: Array.isArray(c.kids) ? (c.kids as KidConfig[]) : [],
+    sttLanguage: (c.sttLanguage as SttLanguage | undefined) ?? 'auto',
   };
 }
 

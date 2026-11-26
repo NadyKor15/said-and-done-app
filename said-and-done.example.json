@@ -8,6 +8,7 @@
   "quietReply": "I'm in a meeting and will reply a bit later. If it's urgent, start your message with URGENT.",
   "widgets": false,
   "lostAfterMin": 5,
+  "sttLanguage": "auto",
   "kids": [{ "name": "Ronan", "aliases": ["Ронан", "Ронана"] }],
   "people": [
     { "key": "oleg", "name": "Oleg", "circle": "team", "aliases": ["Олег", "Олегу"], "startCode": "oleg-x1" },

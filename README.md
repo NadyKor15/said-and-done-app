@@ -1,5 +1,7 @@
 # Said & Done
 
+This private repository is the working copy. The public version is a separate cleaned copy with rewritten history. Never add the public repository as a remote in any working clone of this repo.
+
 One phrase to the Even G2 glasses: everyone in Telegram gets their own part, the lens shows only the answer, and one tap acts on it.
 Built for "Heads Up: Even Realities" (Telegram track).
 
@@ -54,7 +56,7 @@ Around them:
 - `server/src/core/lens.ts` turns frames into layouts. The six frames are word for word from the approved mock (`docs/ui/2026-11-23-image-first-day/html/lens-A.html`) at its pixel positions. `checkLayout` enforces the G2 limits. `lens-hub.ts` holds the current frame: a moment that shows a frame also gets the taps.
 - `server/src/http.ts` serves the glasses: `GET /lens/state`, `GET /lens/stream` (Server-Sent Events), `POST /lens/tap` `{"action":"click"|"up"|"down"}` and `POST /lens/audio` (her voice from the glasses mic, below). `/lens/*` answers only loopback and tailnet peers (127/8, ::1, 100.64/10, fd7a:115c:a1e0::/48); with `--lens-key` every call needs the key, and `/lens/audio` always does.
 - **Voice from the glasses** (`server/src/lens-audio.ts`, `glasses/src/main.ts`): long press on the glasses = push to talk (release sends); on the idle frame a tap starts and the next tap sends. The app opens the mic with `bridge.audioControl(true, AudioInputSource.Glasses)`, collects `audioEvent.audioPcm` (16 kHz mono s16le, 100 ms per event) and posts it in ~0.5 s chunks: `POST /lens/audio?session=<id>&seq=<n>[&end=1][&via=hold|tap]`. The lens shows "Listening… · recording · N s" over the current frame (taps go nowhere meanwhile), then "Heard ✓". The last chunk goes to speech to text (next item) through a temp WAV that is deleted right after, and the text goes to the same `say` as typed words and Telegram voice notes. If nothing comes of it (too short, nothing recognized, recognizer error, no end within 10 s), the covered frame and its taps come back. At most 30 s per phrase. Log: `audio from glasses: N chunks, N events, X s → text N chars → <moment> (stt X s, end → moment X s)`, never the words.
-- **Speech to text by language** (`server/src/stt-groq.ts`), config `sttLanguage`, for both Telegram voice notes and the glasses mic: `auto` (default) and `ru` → `stt-local` (parakeet, on the Mac that runs the bot, as before); `en` → Groq `whisper-large-v3` with `language=en`, a **cloud** call: her audio leaves the Mac. The on-device model picks the language by itself and writes her accented English in Cyrillic letters, so English goes to a different engine. Each phrase sent to Groq logs `stt: groq(en) cloud` (never the words). The Groq key is read from the vault (read-only machine identity from the macOS Keychain) and kept in memory only. Optional `sttEnglish: {engine: "local-then-groq", localModel, localRevision}` reads English first on the Mac with parakeet v2 (English only, `mlx-community/parakeet-tdt-0.6b-v2` pinned to a commit, from the local cache, offline, one CLI process per phrase; `stt: parakeet-v2(en) local`), and Groq only if it fails, times out or hears nothing. Default `engine: "groq"`: on her accented phrase v2 made 2 word errors of 15, one of them the addressee's name ("Oleg" → "Alyaq"), so nobody got a personal task (2026-11-26). Since then the planner reads address forms without commas at a phrase or sentence start, for roster names and before an errand verb only ("Oleg call Jane", "Tell Anya print…", and "called"/"sent", which speech to text writes for "call"/"send"); "Oleg took the call" or "Oleg is waiting" stay as they are. `sttEnglish.nameSnap` (default `false`) also snaps a misheard roster name in the local v2 text (`server/src/name-snap.ts`: same sound key, not an ordinary word or a known proper name, exactly one candidate). On 15 phrases of hers (12 addressees): v2 7/12, v2 + snapping 11/12, Groq 11/12, Groq + snapping 12/12, no task ever given to someone not named.
+- **Speech to text by language** (`server/src/stt-groq.ts`), config `sttLanguage`, for both Telegram voice notes and the glasses mic: `auto` (default) and `ru` → `stt-local` (parakeet, on the Mac that runs the bot, as before); `en` → Groq `whisper-large-v3` with `language=en`, a **cloud** call: her audio leaves the Mac. The on-device model picks the language by itself and writes her accented English in Cyrillic letters, so English goes to a different engine. Each phrase sent to Groq logs `stt: groq(en) cloud` (never the words). The Groq key comes from `SAID_DONE_GROQ_KEY` or the vault (see "Secrets") and is kept in memory only. Optional `sttEnglish: {engine: "local-then-groq", localModel, localRevision}` reads English first on the Mac with parakeet v2 (English only, `mlx-community/parakeet-tdt-0.6b-v2` pinned to a commit, from the local cache, offline, one CLI process per phrase; `stt: parakeet-v2(en) local`), and Groq only if it fails, times out or hears nothing. Default `engine: "groq"`: on her accented phrase v2 made 2 word errors of 15, one of them the addressee's name ("Oleg" → "Alyaq"), so nobody got a personal task (2026-11-26). Since then the planner reads address forms without commas at a phrase or sentence start, for roster names and before an errand verb only ("Oleg call Jane", "Tell Anya print…", and "called"/"sent", which speech to text writes for "call"/"send"); "Oleg took the call" or "Oleg is waiting" stay as they are. `sttEnglish.nameSnap` (default `false`) also snaps a misheard roster name in the local v2 text (`server/src/name-snap.ts`: same sound key, not an ordinary word or a known proper name, exactly one candidate). On 15 phrases of hers (12 addressees): v2 7/12, v2 + snapping 11/12, Groq 11/12, Groq + snapping 12/12, no task ever given to someone not named.
 - Names in what the bot writes come from the config: `people[].name` and `kids[].name` (her `/start` hint, the family welcome, the pickup texts, the widget preview). Renaming someone is a config change only; keep the `key`. A config without `kids[]` still works; the texts then name no kid.
 - One person, no group ("Oleg, call Jane…"): after the send the lens shows "Sent ✓ · Oleg" for 2.5 s (a tap skips it), then the usual summary.
 - Log lines for the tech part, counted from what really happened: `assign: round N send K → work group | <key> (private), msg <id>` and `assign: round N: K sends`; `pickup: round N edit K → <key> card | family group card | her status, msg <id>` and `pickup: round N: K edits`.
@@ -71,10 +73,10 @@ npm test                                      # all tests, no network
 npm run typecheck && (cd glasses && npm run build)
 npm run demo:day                              # the whole day on a fake clock, prints every lens frame
 npm run server -- --demo                      # lens server cycling through the demo frames (for the glasses app)
-npm run server -- --config said-and-done.config.json   # the bot (token from the vault, see below)
+npm run server -- --config said-and-done.config.json   # the bot (token: SAID_DONE_BOT_TOKEN, see "Secrets")
 npm run server -- --config said-and-done.config.json --stt local --lens-key --audio --host <tailnet ip>
-                                              # + voice from the glasses; LENS_KEY from the vault
-(cd glasses && VITE_SERVER_URL=http://<host>:8787 VITE_LENS_KEY=<from the vault, never in a file> npm run build)
+                                              # + voice from the glasses; lens key: SAID_DONE_LENS_KEY
+(cd glasses && VITE_SERVER_URL=http://<host>:8787 VITE_LENS_KEY=<the same lens key, never in a file> npm run build)
 npm run sim:shots                             # glasses app in the Even Hub simulator, 8 screenshots (macOS arm64)
 ```
 
@@ -153,7 +155,7 @@ Mutation check (2026-11-23T20:12Z, on the code of that day; not re-run for the w
 - English speech to text: Groq is faked in `tests/stt-groq.test.ts`; the opt-in live test `tests/stt-live.test.ts` (`SD_STT_LIVE=1`, private recordings, not in the repo) ran on 2026-11-26: her accented English phrase → 0 word errors of 15 via Groq, both from the glasses PCM and from a Telegram `.oga`; the same phrase through `stt-local` → Cyrillic (the control); a Russian voice note through `stt-local` → Cyrillic as before.
 - `LlmPlanner` with a real model: the model has not been chosen; tests use a fake provider.
 - Who joined is kept across restarts in a private, git-ignored state file; the rounds of the day live in memory, and a restart forgets them.
-- Hosting with a lens key: `main.ts --lens-key` sets it from the vault; listening beyond loopback (`--host`) refuses to start without it. The EventSource of the glasses app sends the key in the query (it cannot send headers).
+- Hosting with a lens key: `main.ts --lens-key` reads it (`SAID_DONE_LENS_KEY` or the vault); listening beyond loopback (`--host`) refuses to start without it. The EventSource of the glasses app sends the key in the query (it cannot send headers).
 
 ## Plan → as it turned out
 
@@ -171,9 +173,19 @@ Mutation check (2026-11-23T20:12Z, on the code of that day; not re-run for the w
 8. **"6 min → arrived" uses the first ETA** shown when Mike started. In the demo Mike starts sharing 2.8 km away at 4:20 PM, so the first frame has an empty bar rather than the mock's ten cells.
 9. **Lens text is smaller than in the mock.** The mock used our 24 px pixel font; the firmware font has no size control.
 
-## Bot token
+## Secrets
 
-Read at run time from the Infisical vault (key `VAULT_KEY_BOT`) through Universal Auth with a machine credential stored in the macOS Keychain. Nothing is written to disk, there is no `.env`, and output passes through a filter that replaces the token with `<token>`.
+The bot token, the lens key and the Groq key are read at run time, kept in memory and never printed; Bot API output passes through a filter that replaces the token with `<token>`.
+
+**Simplest (for anyone running this):** put the values in the environment, or in a git-ignored `.env.local` in the repo root (copy `.env.example`):
+
+```bash
+SAID_DONE_BOT_TOKEN=<token from @BotFather>
+SAID_DONE_LENS_KEY=<any long url-safe string, only with --lens-key>
+SAID_DONE_GROQ_KEY=<Groq API key, only with "sttLanguage": "en">
+```
+
+**Vault (optional):** when a `SAID_DONE_*` value is empty, it is read from an Infisical vault through Universal Auth, with a machine credential (`{"clientId", "clientSecret"}` JSON) stored as a macOS Keychain generic password. Where to look is set only by environment variables (`VAULT_URL`, `VAULT_PROJECT_ID`, `VAULT_ENV`, `VAULT_BOT_TOKEN_PATH`/`_NAME`, `VAULT_LENS_KEY_PATH`/`_NAME`, `KEYCHAIN_BOT_ITEM`, `VAULT_STT_PROJECT_ID`/`_ENV`/`_PATH`/`_NAME`, `KEYCHAIN_STT_ITEM`; see `.env.example`). A missing variable stops the start with an error that names it. Variables already set in the environment win over `.env.local`.
 
 Commands that read the vault and then call Telegram start with `VAULT_EGRESS_OK=api.telegram.org` (local egress guard).
 
@@ -184,7 +196,7 @@ Commands that read the vault and then call Telegram start with `VAULT_EGRESS_OK=
 | `server/src/core/` | The day: clock, people, planner, lens frames and layouts, the five moments, the router. No network; the Bot API is a port |
 | `server/src/fake/` | In-memory Bot API for tests and the demo |
 | `server/src/demo/`, `server/demo/` | The approved day as a script (`npm run demo:day`) |
-| `server/src/` | Bot API client, vault token reader, long polling, HTTP, config, widget HTML |
+| `server/src/` | Bot API client, secrets reader (env or vault), long polling, HTTP, config, widget HTML |
 | `server/src/probes/`, `server/probes/` | Day-1 live probes (`npm run probe:<name>`) |
 | `widget/card.html` | The pickup card as a Telegram HTML widget (from the chosen design `card-C`) |
 | `glasses/` | Even Hub app, from `even-realities/evenhub-templates/minimal` (MIT) |
@@ -197,7 +209,7 @@ Every probe prints only results and Bot API errors (`Bot API error in <method>: 
 
 | Probe | Command | What it checks |
 |---|---|---|
-| whoami | `VAULT_EGRESS_OK=api.telegram.org npm run probe:whoami` | `getMe` (`BotFullInfo` since Bot API 10.5), token from the vault |
+| whoami | `VAULT_EGRESS_OK=api.telegram.org npm run probe:whoami` | `getMe` (`BotFullInfo` since Bot API 10.5), token from `SAID_DONE_BOT_TOKEN` or the vault |
 | widget | `… npm run probe:widget -- --chat <id> [--chat <id2> …] [--sequence open,taken] [--listen 180]` | `sendWidget`, `editMessageWidgetData`, `widget_query` |
 | invite | `… npm run probe:invite -- [--payload family] [--listen 300] [--greet]` | botinvite and `?start=` links, `write_access_allowed.inviter` |
 | buttons | `… npm run probe:buttons -- --chat <id> [--listen 180] [--no-ephemeral]` | inline buttons, first press wins, `editMessageText`, ephemeral reply |

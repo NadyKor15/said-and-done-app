@@ -5,12 +5,12 @@
 //                                                         + her voice from the glasses mic (POST /lens/audio)
 //
 // Speech to text follows "sttLanguage" in the config: "auto"/"ru" (default) = on-device `stt-local`;
-// "en" = Groq whisper-large-v3 with language=en, a CLOUD call (key from the vault, vault-project-stt
-// /vault-path-stt), logged per phrase as `stt: groq(en) cloud`. With "sttEnglish": {"engine":
+// "en" = Groq whisper-large-v3 with language=en, a CLOUD call (key: SAID_DONE_GROQ_KEY or the vault,
+// see server/src/vault.ts), logged per phrase as `stt: groq(en) cloud`. With "sttEnglish": {"engine":
 // "local-then-groq", "localModel", "localRevision"} English is read first on this Mac by parakeet v2
 // (pinned snapshot from the local cache, `stt: parakeet-v2(en) local`); Groq only when that fails.
 //
-// --lens-key reads LENS_KEY from the vault (vault-project /vault-path): every /lens/* call then
+// --lens-key reads the lens key (SAID_DONE_LENS_KEY or the vault, see server/src/vault.ts): every /lens/* call then
 // needs it. Listening beyond loopback (--host) requires it; /lens/* answers loopback and tailnet only.
 //
 // One long-polling loop hands every update to the day (server/src/core/day.ts).

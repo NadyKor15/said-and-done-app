@@ -1,8 +1,8 @@
-// Live speech to text on real recordings (opt-in, never in CI: needs the Mac with stt-local, the vault
-// reader in the Keychain and the network). The recordings are private and are NOT in this repo:
+// Live speech to text on real recordings (opt-in, never in CI: needs the Mac with stt-local, a Groq key
+// (SAID_DONE_GROQ_KEY or the vault, see server/src/vault.ts) and the network). The recordings are private and are NOT in this repo:
 //   SD_STT_LIVE=1 SD_STT_LIVE_EN_WAV=<16 kHz mono wav> SD_STT_LIVE_EN_OGA=<same phrase, Telegram .oga> \
 //   SD_STT_LIVE_RU=<a Russian voice note .oga> npx vitest run tests/stt-live.test.ts
-// One Groq call per English file (free tier), stt-local for the Russian note and for the control.
+// One Groq call per English file, stt-local for the Russian note and for the control.
 
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';

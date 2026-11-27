@@ -104,7 +104,7 @@ export function approachLine(who: string, place: string, etaMin: number | null):
 
 export function arrivedLines(who: string, kid: string, etaMin: number | null, others: string[]): string[] {
   const lines = [`${kid} is with ${who} ✓`, `${'━'.repeat(BAR_CELLS)} ${etaMin != null ? `${etaMin} min → ` : ''}arrived`];
-  if (others.length) lines.push(`${joinNames(others)} see the same`);
+  if (others.length) lines.push(`${joinNames(others)} ${others.length === 1 ? 'sees' : 'see'} the same`);
   return lines;
 }
 

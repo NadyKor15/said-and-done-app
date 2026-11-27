@@ -47,7 +47,7 @@ export function previewStates(names: PreviewNames = SAMPLE_PREVIEW): Record<stri
   const [taker = 'Someone', ...rest] = names.family;
   const viewer = { id: 2, first_name: rest[0] ?? 'Family' };
   const others = (exclude: string) => names.family.filter((n) => n !== exclude);
-  const everyone = `${[...rest, taker].join(' · ')} see the same`;
+  const everyone = `${[...rest, taker].join(' · ')} ${rest.length === 0 ? 'sees' : 'see'} the same`;
   const base = { v: 1 as const, kid: names.kid, at: '4:30', place: names.place };
   const took = { who: taker, whoId: 1 };
   return {

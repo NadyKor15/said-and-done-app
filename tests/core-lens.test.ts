@@ -114,6 +114,13 @@ describe('lens frames = the approved mock', () => {
     ]);
   });
 
+  it('arrival: one other person "sees", two or more "see" (English agreement)', () => {
+    const one = layoutFrame({ kind: 'arrived', who: 'Mike', kid: 'Ronan', etaMin: 4, others: ['Grandma'] });
+    expect(one.texts.map((t) => t.text)).toContain('Grandma sees the same');
+    const two = layoutFrame({ kind: 'arrived', who: 'Mike', kid: 'Ronan', etaMin: 4, others: ['Grandma', 'Nanny'] });
+    expect(two.texts.map((t) => t.text)).toContain('Grandma and Nanny see the same');
+  });
+
   it('route bar', () => {
     expect(progressBar(0)).toBe('──────────────');
     expect(progressBar(1)).toBe('━━━━━━━━━━━━━━');

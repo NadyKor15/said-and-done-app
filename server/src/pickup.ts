@@ -77,13 +77,13 @@ export class PickupBoard {
     const everyone = [...this.recipients.filter((r) => r.userId !== this.taker!.userId).map((r) => r.name), this.taker.name];
     const taker = { who: this.taker.name, whoId: this.taker.userId };
     if (live) {
-      return { ...base, ...taker, st: live.eta <= 0 ? 'done' : 'live', eta: live.eta, prog: clamp01(live.prog), also: `${everyone.join(' · ')} see the same`, t: `live · ${time}` };
+      return { ...base, ...taker, st: live.eta <= 0 ? 'done' : 'live', eta: live.eta, prog: clamp01(live.prog), also: `${everyone.join(' · ')} ${everyone.length === 1 ? 'sees' : 'see'} the same`, t: `live · ${time}` };
     }
     if (recipient.userId === this.taker.userId) {
       const others = this.recipients.filter((r) => r.userId !== recipient.userId).map((r) => r.name);
       return { ...base, ...taker, st: 'taken', also: `Also sent to ${joinNames(others)}`, t: time };
     }
-    return { ...base, ...taker, st: 'taken', also: `${everyone.join(' · ')} see the same`, t: time };
+    return { ...base, ...taker, st: 'taken', also: `${everyone.join(' · ')} ${everyone.length === 1 ? 'sees' : 'see'} the same`, t: time };
   }
 }
 

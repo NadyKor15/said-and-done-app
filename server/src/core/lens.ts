@@ -1,6 +1,6 @@
 // What the G2 lens shows. A frame is the meaning ("team: 8 of 10"); a layout is where each
-// container goes on the 576 x 288 canvas. Texts and positions follow the approved mock
-// docs/ui/2026-11-23-image-first-day/html/lens-A.html (six frames). Frames marked "ours"
+// container goes on the 576 x 288 canvas. Texts and positions follow the approved lens mock
+// of 23 Nov (six frames; not in this repo). Frames marked "ours"
 // are not in the mock: idle, confirm, notice and listening (with its mic icon).
 //
 // G2 rules kept here (Even Hub docs, Display): text is left/top aligned in one font, no fill,

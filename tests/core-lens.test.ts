@@ -3,7 +3,7 @@ import { FakeClock } from '../server/src/core/clock.ts';
 import { LensHub } from '../server/src/core/lens-hub.ts';
 import { checkLayout, layoutFrame, layoutToText, progressBar, type LensFrame } from '../server/src/core/lens.ts';
 
-// The six frames of the approved mock (docs/ui/2026-11-23-image-first-day/html/lens-A.html), word for word.
+// The six frames of the approved lens mock of 23 Nov (not in this repo), word for word.
 const MOCK: Array<{ frame: LensFrame; texts: Array<[number, number, string]> }> = [
   {
     frame: { kind: 'team', acked: 8, expected: 10, lines: ['Oleg took the call', 'Anya: silent'], tap: 'tap: remind Anya' },

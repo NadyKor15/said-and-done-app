@@ -1,5 +1,5 @@
-// Pixel icons of the lens (2 px cells), taken from the approved mock
-// docs/ui/2026-11-23-image-first-day/html/lens-A.html. "#" = lit, "." = off.
+// Pixel icons of the lens (2 px cells), taken from the approved lens mock of 23 Nov
+// (not in this repo). "#" = lit, "." = off.
 // "mic" is ours (not in the mock): the listening frame of the voice from the glasses.
 
 export type IconName = 'team' | 'chat' | 'bell' | 'boy' | 'car' | 'mic';

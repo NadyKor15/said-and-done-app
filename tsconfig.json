@@ -22,6 +22,7 @@
   "include": [
     "server",
     "tests",
+    "tools/replay-lens-journal.ts",
     "glasses/src/display.ts",
     "glasses/src/raster.ts",
     "glasses/src/icons.ts",

@@ -1,5 +1,5 @@
 // 5 x 10 pixel font of the lens mock (5x7 drawing stretched to cap 8, rows 8-9 = descender),
-// exported from docs/ui/2026-11-23-image-first-day/html/tools/g2font.py. Advance = 6 pixels.
+// exported from the mock's font script (not in this repo). Advance = 6 pixels.
 // Used only to knock a label out of a lit image (the selected option): G2 text has no fill.
 
 export const GLYPH_COLS = 5;

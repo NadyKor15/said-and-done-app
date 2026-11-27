@@ -91,7 +91,7 @@ describe('pixels (raw Gray8)', () => {
     const w = 112;
     const h = 54;
     const px = rasterize({ kind: 'option', label: '3%', selected: true }, w, h);
-    // Holes of the "3% (selected)" path in docs/ui/2026-11-23-image-first-day/html/lens-A.html (box 112 x 54).
+    // Holes of the "3% (selected)" path in the approved lens mock (box 112 x 54).
     const holes = [
       [39, 15], [42, 15], [45, 15], [48, 15], [51, 15], [48, 18], [45, 21], [48, 24], [48, 27], [51, 30], [39, 33], [51, 33], [42, 36], [45, 36], [48, 36],
       [57, 15], [60, 15], [57, 18], [60, 18], [69, 18], [66, 21], [63, 24], [63, 27], [60, 30], [57, 33], [66, 33], [69, 33], [66, 36], [69, 36],

@@ -14,7 +14,7 @@ Quick start (no network, no token): `npm install && (cd glasses && npm install) 
 | Branch | What it is |
 |---|---|
 | `day1-probes` | 23 Nov: repository skeleton and the day-1 probes of the Telegram features the product depends on (`getMe`, inline buttons and the business connection worked live that day; Telegram refused the widget probe with 400). Kept as it was on 23 Nov. |
-| `day2-core` | 23 Nov: the core of all five moments of the day, with tests, a fake Bot API and the glasses app. Kept as it was on 23 Nov. Parts of it ran live that evening with a test group and one helper (tasks to the group, the pickup, live location); the arrival did not. The child in its demo is still called Ronan. |
+| `day2-core` | 23 Nov: the core of all five moments of the day, with tests, a fake Bot API and the glasses app. Kept as it was on 23 Nov. Parts of it ran live that evening with a test group and one helper (tasks to the group, the pickup, live location); the arrival did not. The child in its demo is called Ronan. |
 | `sdcode` (default) | 25–27 Nov: names come from the config; "Sent ✓" when one person gets a task; voice from the glasses mic; English speech recognition (Groq); a log line for each message sent or edited; a name without a comma ("Oleg call Jane") is understood as an address; pickup times written "4.30", "4 30" or "four thirty" are understood; the child is Ronan everywhere; "Grandma sees the same" for one person. This code ran live on 25–26 Nov and is what the video shows. |
 
 ## What ran live (25–26 Nov 2026)

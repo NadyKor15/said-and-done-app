@@ -47,7 +47,7 @@ The lens texts in this table come from the demo day on a fake clock (`npm run de
 
 Around them:
 
-- `server/src/core/day.ts` sends every Telegram update to its moment. Her own words choose the moment: "quiet …" turns on quiet mode, "who picks up …" starts the pickup, anything else becomes tasks. It also handles joining (`/start <code>`, botinvite from her) and handles each `update_id` once. The bot works only with the people in her config: someone else who presses **Start** without her personal link gets one line, "Hi! Ask <her name> for your personal link to join.", and other messages from strangers are ignored.
+- `server/src/core/day.ts` sends every Telegram update to its moment. Her own words choose the moment: "quiet …" turns on quiet mode, "who picks up …" starts the pickup, anything else becomes tasks. It also handles joining (`/start <code>`, botinvite from her) and handles each `update_id` once. The bot works only with the people in her config: someone else who presses **Start** without her personal link gets one line, `Hi! Ask <owner name> for your personal link to join.`, and other messages from strangers are ignored.
 - `server/src/core/planner.ts` defines the `Planner` interface (`splitAssignments`, `proposeReplies`, `isUrgent`) with these implementations:
   - `RulePlanner`: deterministic, used by tests and the offline demo.
   - `LlmPlanner`: any provider behind one `complete()` call; its output is checked and rejected if malformed.

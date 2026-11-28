@@ -1,15 +1,47 @@
 # Said & Done
 
-One phrase to the Even G2 glasses: everyone in Telegram gets their own part, the lens shows only the answer, and one tap acts on it.
-Built for "Heads Up: Even Realities" (Telegram track).
+![Say one phrase; the lens shows who gets what; one tap; the group gets one message with a "Got it" button](docs/media/demo.gif)
 
 ▶ Video (2:54): https://youtu.be/DFxpSneXS-g
+
+Built for "Heads Up: Even Realities" (Telegram track).
+
+## The pain
+
+She is a mom of two toddlers, and her company makes kids' clothes. Her hands are always full, but work and family run through Telegram. One errand means writing to several people, then checking who saw it, who took it and who stayed silent.
+
+## How Said & Done solves it
+
+She says one phrase to her Even G2 glasses. Each person in Telegram gets their part of the errand, the lens shows only the answer, and one tap acts on it.
+
+The group gets one message with a **Got it** button and a count. Each named person gets a private task with **I'll take it**. Family members join with a personal link and **Start**; there is nothing to install.
+
+## Judge it in 90 seconds
+
+| Claim | Where to look | What you will see |
+|---|---|---|
+| It ran live with real Telegram accounts on 26 Nov | [What ran live](#what-ran-live-2526-nov-2026) | Voice notes, the group message and private tasks, a reply sent as her, quiet mode, the pickup and a real drive |
+| The same code runs the whole day on a fake clock | `npm run demo:day` | 23 lens frames; the last is "Ronan is with Mike ✓" |
+| Logged lens frames are checked against this repository's layout code | `npm run replay:lens -- examples/lens-journal.sample.jsonl --step 0` | Replays a made-up sample journal and compares each frame with `layoutFrame`; exit code 1 if one differs |
+| The tests pass, offline after `npm install` | `npm install && npm test` | 28 files, 265 passed, 6 opt-in live tests skipped |
+| It won't reply as her to a message older than 24 h | `server/src/core/business.ts` (`REPLY_WINDOW_MS`), `tests/core-decision-quiet.test.ts`; video 2:33–2:40 | "Can't reply as you · Sam wrote over 24 h ago" |
+| The video | [youtu.be/DFxpSneXS-g](https://youtu.be/DFxpSneXS-g) | 2:54; a corner caption marks each lens clip as live, replay, code demo or replica |
+
+## Gallery
+
+| | |
+|---|---|
+| ![Listening on the lens](docs/media/01-live-listening.png)<br>**Live, 25 Nov.** The glasses app runs in the Even Hub simulator, connected to the live bot, and records a phrase spoken by a synthetic voice. | ![Decision on the lens](docs/media/02-lens-decision.png)<br>**Decision.** Three replies; a swipe picks one and a tap sends it as her. Code demo, 27 Nov; the same lens text ran live on 26 Nov. |
+| ![Pickup on two phones](docs/media/03-phones-pickup.png)<br>**Pickup, 26 Nov.** Mike tapped first, and Grandma's card changed to "Mike is picking up Ronan ✓". Screen recordings. | ![Arrival on the lens and in Telegram](docs/media/04-lens-arrival.png)<br>**Arrival.** "Ronan is with Mike ✓ · 4 min → arrived · Grandma sees the same". Replay of frames logged on 26 Nov. |
+| ![24 h rule on the lens](docs/media/05-lens-24h.png)<br>**24 h rule.** Sam wrote more than 24 h ago, so the bot won't reply as her. Code demo, 27 Nov. | ![Code frame from the video](docs/media/06-code-d404dbc.png)<br>**The code in the video** is commit `d404dbc` of this repository: `server/src/core/moments/assign.ts`, lines 121–133. |
+
+## This repository
 
 This branch, `sdcode`, is the default branch. It holds the code shown in the demo video. The code shown at 2:04 in the video (`assign.ts`) is from commit [`d404dbc`](https://github.com/NadyKor15/said-and-done-app/commit/d404dbc). The live run on 26 Nov used `41677b3`, and from 19:20 UTC it also ran the pickup-time fix that went into `d34aa31`.
 
 > **About commit ids.** This repository is a public copy of a private working repository. Before publication, its history was rewritten to remove internal configuration identifiers, so every commit here has a different id from the private one. The ids in this README are the ones in this repository. The code frame at 2:04 in the video shows `said-and-done-app / server/src/core/moments/assign.ts · d404dbc`; that commit is [`d404dbc`](https://github.com/NadyKor15/said-and-done-app/commit/d404dbc) in this repository.
 
-Quick start (no network, no token): `npm install && (cd glasses && npm install) && npm test && npm run demo:day`
+Quick start: `npm install && (cd glasses && npm install)` needs the network once; after that, `npm test && npm run demo:day` run without network and without a token.
 
 ## Branches
 
@@ -30,7 +62,7 @@ Quick start (no network, no token): `npm install && (cd glasses && npm install) 
   - "Who picks up Ronan at 4:30?": Mike and Grandma (the family members who had joined) got the card, Mike pressed first, every card changed;
   - Mike joined with his `?start=` link and **Start**; he shared live location on a real drive, the lens counted down from "Mike to Daycare · 4 min" to "1 min" and ended with "Ronan is with Mike ✓".
 - **Lens clips in the video.** On 26 Nov the server's lens frames were logged from `/lens/stream` with their times. On 27 Nov a replay script fed the logged frames to this branch's `LensHub`, and the glasses app showed them in the Even Hub simulator 0.9.5. The script is [`tools/replay-lens-journal.ts`](tools/replay-lens-journal.ts): it checks each logged layout against today's `layoutFrame` and serves the frames through the same `/lens/*` handler as the bot. The logs of 26 Nov stay private; [`examples/lens-journal.sample.jsonl`](examples/lens-journal.sample.jsonl) is a made-up journal in the same format (`npm run replay:lens -- examples/lens-journal.sample.jsonl`; add `--serve` for the glasses app, test: `tests/replay-lens-journal.test.ts`). The layout code of `d34aa31` gave the same layout, byte for byte, for 356 of 356 frames; since then `dd99cbb` changed one word on the arrival frame ("Grandma see" → "Grandma sees"). The replays are: the send to one person ("Sent ✓ · Oleg"), the team's "Ready to send", the team summary and the reminder to Anya, quiet mode with the nanny's urgent message, the pickup, Mike's drive and the arrival. Some replayed clips are sped up (the drive about 17 times). Four lens clips are not replays: they ran this branch's code on 27 Nov with a fake clock and an in-memory Bot API (taps and swipes, where there are any, come from the simulator). They are the idle screen, the team send ("Ready to send" → "Team: 0 of 2 got it"), the decision (three replies → "Replied to Oleg ✓") and the reply blocked after 24 h (for Sam, a name from the demo day). The team send and the decision also ran live on 26 Nov with the same lens texts. The 24 h block never ran live.
-- **Other shots.** The phone screens are screen recordings from 26 Nov (cropped; most message times hidden). The "Listening…" shot and the server-log shots are from 25 Nov, with a synthetic phrase (see above). Scenes with people and the R1 ring are AI-generated dramatizations. Her chat at the end of the day is a copy rebuilt from the bot's messages, not a screen recording. The narration is a synthetic voice (a clone of the author's voice). The narration says the simulator is "showing frames from our live server": the shot under that line is from 25 Nov, when the simulator was connected to the live bot. Captions in the corner of the video mark each lens clip: "live · Nov 25" for the simulator connected to the live bot ("live · Nov 25 · synthetic voice, different phrase" where the voice and the phrase differ from the narration), "replay · Nov 26" for the logged frames of 26 Nov, "code demo · Nov 27" for the code runs of 27 Nov, and "replica" for her rebuilt chat. The drawn scenes are marked "Dramatization".
+- **Other shots.** The phone screens are screen recordings from 26 Nov (cropped; message times are hidden). The "Listening…" shot and the server-log shots are from 25 Nov, with a synthetic phrase (see above); the UTC times in the server log are log times, not message times. Scenes with people and the R1 ring are AI-generated dramatizations. Her chat at the end of the day is a copy rebuilt from the bot's messages, not a screen recording. The narration is a synthetic voice (a clone of the author's voice). The narration says the simulator is "showing frames from our live server": the shot under that line is from 25 Nov, when the simulator was connected to the live bot. Captions in the corner of the video mark each lens clip: "live · Nov 25" for the simulator connected to the live bot ("live · Nov 25 · synthetic voice, different phrase" where the voice and the phrase differ from the narration), "replay · Nov 26" for the logged frames of 26 Nov, "code demo · Nov 27" for the code runs of 27 Nov, and "replica" for her rebuilt chat. The drawn scenes are marked "Dramatization".
 - On the lens, "✓" is drawn as "√" (see "Plan → as it turned out", item 3).
 
 ## How it works

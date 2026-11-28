@@ -1,0 +1,9 @@
+Said & Done
+Copyright 2026 Nadezhda Korchagina
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The app in glasses/ is based on the Even Realities "minimal" template
+(https://github.com/even-realities/evenhub-templates, commit
+8cb01354f5ee914c5fab97d06e6d13b28eeb5815), Copyright (c) 2026 David Yu / Even Realities,
+licensed under the MIT License. Its license notice is in glasses/LICENSE-evenhub-templates.

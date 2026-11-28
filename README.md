@@ -5,7 +5,7 @@ Built for "Heads Up: Even Realities" (Telegram track).
 
 This branch, `sdcode`, is the default branch. It holds the code shown in the demo video. The code shown at 2:04 in the video (`assign.ts`) is from commit [`d404dbc`](https://github.com/NadyKor15/said-and-done-app/commit/d404dbc). The live run on 26 Nov used `41677b3`, and from 19:20 UTC it also ran the pickup-time fix that went into `d34aa31`.
 
-> **About commit ids.** This repository is a public copy of a private working repository. Before publication, its history was rewritten to remove internal configuration identifiers, so every commit here has a different id from the private one. The ids in this README are the ones in this repository. The code frame at 2:04 in the video still shows the private repository name and commit id; here, that same commit is `d404dbc`.
+> **About commit ids.** This repository is a public copy of a private working repository. Before publication, its history was rewritten to remove internal configuration identifiers, so every commit here has a different id from the private one. The ids in this README are the ones in this repository. The code frame at 2:04 in the final video (v5.9) shows `said-and-done-app / server/src/core/moments/assign.ts · d404dbc`; that commit is [`d404dbc`](https://github.com/NadyKor15/said-and-done-app/commit/d404dbc) in this repository.
 
 Quick start (no network, no token): `npm install && (cd glasses && npm install) && npm test && npm run demo:day`
 

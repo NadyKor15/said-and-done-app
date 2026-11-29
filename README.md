@@ -1,10 +1,31 @@
 # Said & Done
 
+[![tests](https://github.com/NadyKor15/said-and-done-app/actions/workflows/tests.yml/badge.svg?branch=sdcode)](https://github.com/NadyKor15/said-and-done-app/actions/workflows/tests.yml)
+
+**26 Nov: all five moments of the day ran live on two real Telegram accounts · 25 Nov, in the Even Hub simulator: 4.2 s from the end of a voice recording to the preview in chat · 265 tests pass offline.**
+
 ![Say one phrase; the lens shows who gets what; one tap; the group gets one message with a "Got it" button](docs/media/demo.gif)
 
 ▶ Video (2:54): https://youtu.be/DFxpSneXS-g
 
 Built for "Heads Up: Even Realities" (Telegram track).
+
+## For judges in 60 seconds
+
+- **What it is.** She says one phrase to the glasses, and her family and team each get their own task in Telegram. The lens shows one line, such as "Team: 1 of 2 got it · Oleg took the call · Anya: silent", and one tap answers or sends a reminder.
+- **What you see in the video.** Real screens of two phones on 26 Nov: Mike taps **I'll take it** first, and Grandma's card changes to "Mike is picking up Ronan ✓". On the lens, frames from the live server that day: the team summary and the countdown of a real drive, "Mike to Daycare · 4 min" → "1 min" → "Ronan is with Mike ✓". On 25 Nov, the glasses app in the Even Hub simulator listens to a phrase and hands it to the live bot.
+- **How it differs from Even AI.** Even AI, the assistant built into the glasses, answers her questions and controls the glasses' own features; Said & Done turns one phrase of hers into a task for each person in Telegram and shows on the lens who took what.
+- **Live proof.** On 26 Nov all five moments of the day ran on two phones with real Telegram accounts, including a real drive with live location (she sent the phrases as Telegram voice notes, not through the glasses mic, and a script sent the lens taps to the server). On 25 Nov the glasses app ran in the Even Hub simulator 0.9.5 against the live bot: 4.2 s from the end of the recording to the preview in her chat with the bot. 265 tests pass with no network, and on 23 Nov the tests caught all 6 deliberate breaks of the bot's core logic. Details: [What ran live](#what-ran-live-2526-nov-2026).
+- **Read and write.** She reads one line on the lens. She writes with one phrase and one tap. She replies in her own name with a swipe and a tap, through Telegram Business.
+- **Try it without glasses.** `npm install && (cd glasses && npm install) && npm test && npm run demo:day` runs the whole day on a fake clock, with no token and no glasses, and prints every lens frame. Only the install needs the network.
+
+## Connect in 3 steps
+
+1. **She connects the bot to her account.** Telegram → Settings → Business (Chat automation) → Chatbots → add the bot and allow it to reply to messages. This gives replies in her name and quiet mode. No Premium needed (checked live on 23 Nov with `probe:business`). Set `businessChats` in the config so that the bot acts as her only in the chats she lists.
+2. **Family and colleagues tap Start.** She adds the bot to the work group and sends each person their own link, `https://t.me/<bot>?start=<code>` (`people[].startCode` in the config); they open it and tap **Start**. There's nothing to install.
+3. **The glasses app.** It runs in the Even Hub simulator 0.9.5. To put it on G2, sideload it from the Even app's developer mode: run its dev server and scan its QR code (`npx evenhub qr`); see [Glasses](#glasses). It needs no Even Hub store listing. What is not checked on G2 yet: [Not checked yet](#not-checked-yet).
+
+The bot itself runs with `npm run server -- --config said-and-done.config.json` (see [Run it](#run-it)).
 
 ## The pain
 
@@ -16,7 +37,7 @@ She says one phrase to her Even G2 glasses. Each person in Telegram gets their p
 
 The group gets one message with a **Got it** button and a count. Each named person gets a private task with **I'll take it**. Family members join with a personal link and **Start**; there is nothing to install.
 
-## Judge it in 90 seconds
+## Check each claim
 
 | Claim | Where to look | What you will see |
 |---|---|---|

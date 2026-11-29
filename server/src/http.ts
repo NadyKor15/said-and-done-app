@@ -2,7 +2,7 @@
 // and a browser preview of the Telegram widget.
 //   GET  /lens/state   current frame + layout (JSON)
 //   GET  /lens/stream  the same as Server-Sent Events, one event per change
-//   POST /lens/tap     {"action":"click"|"up"|"down"} → the new state
+//   POST /lens/tap     {"action":"click"|"up"|"down"[, "source":"glasses_r"|"ring"|"glasses_l"|"unspecified"]} → the new state
 //   POST /lens/audio   ?session=<id>&seq=<n>[&end=1][&via=hold|tap], body = raw PCM 16 kHz mono s16le
 //                      (needs a lens key; see lens-audio.ts)
 // /lens/* answers only loopback and tailnet peers: a tap or a phrase there can act as her.
@@ -28,6 +28,8 @@ export interface HttpDeps {
   allowPeer?: (address: string | undefined) => boolean;
   /** SSE keep-alive comment interval (ms). */
   heartbeatMs?: number;
+  /** Log line per lens tap with its input source (the action and source only). */
+  log?: (line: string) => void;
 }
 
 export interface PreviewNames {
@@ -132,6 +134,19 @@ export function parseTap(body: string): LensAction | null {
   }
 }
 
+export const TAP_SOURCES = ['glasses_r', 'ring', 'glasses_l', 'unspecified'] as const;
+export type TapSource = (typeof TAP_SOURCES)[number];
+
+/** Where the tap came from (the glasses app sends the SDK eventSource); missing or unknown → unspecified. */
+export function parseTapSource(body: string): TapSource {
+  try {
+    const source = (JSON.parse(body) as { source?: unknown }).source;
+    return TAP_SOURCES.includes(source as TapSource) ? (source as TapSource) : 'unspecified';
+  } catch {
+    return 'unspecified';
+  }
+}
+
 function sse(res: ServerResponse, state: LensState): void {
   res.write(`id: ${state.seq}\nevent: frame\ndata: ${JSON.stringify(state)}\n\n`);
 }
@@ -179,8 +194,10 @@ export async function handle(req: IncomingMessage, res: ServerResponse, deps: Ht
       return;
     }
     if (req.method === 'POST' && path === '/lens/tap') {
-      const action = parseTap(await readBody(req));
+      const body = await readBody(req);
+      const action = parseTap(body);
       if (!action) return json(res, 400, { error: 'action must be click, up or down' }, true);
+      deps.log?.(`lens tap: ${action} (source ${parseTapSource(body)})`);
       return json(res, 200, await deps.lens.act(action), true);
     }
     return json(res, 404, { error: 'not found' }, true);

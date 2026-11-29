@@ -13,12 +13,11 @@ import {
   ImageContainerProperty,
   ImageRawDataUpdate,
   ImageRawDataUpdateResult,
-  OsEventTypeList,
   RebuildPageContainer,
   TextContainerProperty,
   TextContainerUpgrade,
 } from '@evenrealities/even_hub_sdk'
-import { CHUNK_BYTES, MAX_RECORD_MS, POLL_MS, WAITING, audioUrl, concatBytes, deviceText, imageContainer, micAction, parseLensState, pcmBytes, planDraw, textContainer, textLevels, type ImageBox, type LensAction, type LensLayout, type LensState } from './display.ts'
+import { CHUNK_BYTES, MAX_RECORD_MS, POLL_MS, WAITING, audioUrl, concatBytes, deviceText, imageContainer, micAction, parseLensState, pcmBytes, planDraw, tapBody, textContainer, textLevels, touchOf, type ImageBox, type InputSource, type LensAction, type LensLayout, type LensState } from './display.ts'
 import { rasterize } from './raster.ts'
 
 // The origin must also be in app.json → permissions → network → whitelist.
@@ -85,9 +84,9 @@ async function refresh(): Promise<void> {
   }
 }
 
-async function act(action: LensAction): Promise<void> {
+async function act(action: LensAction, source: InputSource): Promise<void> {
   try {
-    const res = await fetch(`${SERVER}/lens/tap`, { method: 'POST', headers: { 'content-type': 'application/json', ...KEY_HEADERS }, body: JSON.stringify({ action }) })
+    const res = await fetch(`${SERVER}/lens/tap`, { method: 'POST', headers: { 'content-type': 'application/json', ...KEY_HEADERS }, body: tapBody(action, source) })
     accept(parseLensState(await res.json()))
   } catch (err) {
     console.warn('tap failed', err)
@@ -194,31 +193,32 @@ function micTouch(input: 'long_press' | 'long_press_release' | 'click'): boolean
   return a !== 'pass' || input !== 'click'
 }
 
-// CLICK_EVENT is 0 and protobuf drops zero values, so a tap arrives with eventType undefined:
-// resolve the default inside the envelope check (see the template's comment).
-function eventTypeOf(envelope?: { eventType?: OsEventTypeList }): OsEventTypeList | null {
-  if (!envelope) return null
-  return envelope.eventType ?? OsEventTypeList.CLICK_EVENT
-}
-
 const unsubscribe = bridge.onEvenHubEvent((event) => {
   if (event.audioEvent) {
     onAudio(pcmBytes(event.audioEvent.audioPcm))
     return
   }
-  const type = eventTypeOf(event.sysEvent) ?? eventTypeOf(event.textEvent)
-  if (type === OsEventTypeList.DOUBLE_CLICK_EVENT) {
+  // Taps, swipes and presses from the right or left temple and from the R1 ring (sysEvent
+  // eventSource) do the same; the server logs the source. Unknown sources are ignored.
+  const touch = touchOf(event)
+  if (!touch) return
+  if ('ignored' in touch) {
+    console.warn('touch ignored:', touch.ignored, event.sysEvent?.eventSource)
+    return
+  }
+  const { input, source } = touch
+  if (input === 'double_click') {
     bridge.shutDownPageContainer(1)
     return
   }
-  if (type === OsEventTypeList.LONG_PRESS_EVENT) micTouch('long_press')
-  else if (type === OsEventTypeList.LONG_PRESS_RELEASE_EVENT) micTouch('long_press_release')
-  else if (type === OsEventTypeList.CLICK_EVENT) {
-    if (!micTouch('click')) void act('click')
+  if (input === 'long_press') micTouch('long_press')
+  else if (input === 'long_press_release') micTouch('long_press_release')
+  else if (input === 'click') {
+    if (!micTouch('click')) void act('click', source)
   }
-  else if (type === OsEventTypeList.SCROLL_TOP_EVENT) void act('up')
-  else if (type === OsEventTypeList.SCROLL_BOTTOM_EVENT) void act('down')
-  else if (type === OsEventTypeList.SYSTEM_EXIT_EVENT || type === OsEventTypeList.ABNORMAL_EXIT_EVENT) {
+  else if (input === 'up') void act('up', source)
+  else if (input === 'down') void act('down', source)
+  else if (input === 'exit') {
     stream.close()
     if (poller) clearInterval(poller)
     void stopRecording()

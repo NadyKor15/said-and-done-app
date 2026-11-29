@@ -73,6 +73,7 @@ const httpDeps: HttpDeps = {
   widgetHtml,
   lens,
   lensKey,
+  log,
   preview: cfgForPreview
     ? { kid: cfgForPreview.kids[0]?.name ?? 'your kid', place: cfgForPreview.day.daycare.name, family: cfgForPreview.people.filter((p) => p.circle === 'family').map((p) => p.name) }
     : undefined,

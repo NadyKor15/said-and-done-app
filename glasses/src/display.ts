@@ -235,3 +235,62 @@ export function pcmBytes(v: unknown): Uint8Array {
   }
   return new Uint8Array(0);
 }
+
+// ------------------------------------------------------------------ touch input
+
+/**
+ * Where a touch came from. The SDK's `sysEvent.eventSource` keeps the PB `EventSourceType`:
+ * 0 = none (protobuf drops zero, so it also arrives undefined), 1 = right temple, 2 = the R1 ring,
+ * 3 = left temple. Text events carry no source. The ring gives the same actions as the touchpad.
+ */
+export type InputSource = 'glasses_r' | 'ring' | 'glasses_l' | 'unspecified';
+export const INPUT_SOURCES: readonly InputSource[] = ['glasses_r', 'ring', 'glasses_l', 'unspecified'];
+
+/** `eventSource` as the host sends it (number, PB name or short name) → source; null = unknown. */
+export function inputSource(raw: unknown): InputSource | null {
+  if (raw === undefined || raw === null || raw === 0 || raw === 'TOUCH_EVENT_FORM_DUMMY_NULL') return 'unspecified';
+  if (raw === 1 || raw === 'TOUCH_EVENT_FROM_GLASSES_R' || raw === 'GLASSES_R') return 'glasses_r';
+  if (raw === 2 || raw === 'TOUCH_EVENT_FROM_RING' || raw === 'RING') return 'ring';
+  if (raw === 3 || raw === 'TOUCH_EVENT_FROM_GLASSES_L' || raw === 'GLASSES_L') return 'glasses_l';
+  return null;
+}
+
+/** `OsEventTypeList` values used here (PB ordinals, the same numbers as the SDK enum). */
+export const OS_EVENT = { CLICK: 0, SCROLL_TOP: 1, SCROLL_BOTTOM: 2, DOUBLE_CLICK: 3, ABNORMAL_EXIT: 6, SYSTEM_EXIT: 7, LONG_PRESS: 9, LONG_PRESS_RELEASE: 10 } as const;
+
+export type TouchInput = 'click' | 'up' | 'down' | 'long_press' | 'long_press_release' | 'double_click' | 'exit';
+export type Touch = { input: TouchInput; source: InputSource } | { ignored: 'unknown source' } | null;
+
+interface TouchEnvelope {
+  eventType?: number;
+  eventSource?: unknown;
+}
+
+/**
+ * One SDK event → what the app does with it, and from where. CLICK_EVENT is 0 and protobuf drops
+ * zero values, so an envelope without eventType is a tap. A sysEvent with a source we do not know
+ * is ignored (never guessed); null = not a touch (IMU, foreground enter/exit, nothing).
+ */
+export function touchOf(event: { sysEvent?: TouchEnvelope | null; textEvent?: TouchEnvelope | null }): Touch {
+  const env = event.sysEvent ?? event.textEvent;
+  if (!env) return null;
+  const source = event.sysEvent ? inputSource(event.sysEvent.eventSource) : 'unspecified';
+  const type = env.eventType ?? OS_EVENT.CLICK;
+  let input: TouchInput | null = null;
+  if (type === OS_EVENT.CLICK) input = 'click';
+  else if (type === OS_EVENT.SCROLL_TOP) input = 'up';
+  else if (type === OS_EVENT.SCROLL_BOTTOM) input = 'down';
+  else if (type === OS_EVENT.DOUBLE_CLICK) input = 'double_click';
+  else if (type === OS_EVENT.LONG_PRESS) input = 'long_press';
+  else if (type === OS_EVENT.LONG_PRESS_RELEASE) input = 'long_press_release';
+  else if (type === OS_EVENT.SYSTEM_EXIT || type === OS_EVENT.ABNORMAL_EXIT) input = 'exit';
+  if (!input) return null;
+  if (input === 'exit') return { input, source: source ?? 'unspecified' };
+  if (source === null) return { ignored: 'unknown source' };
+  return { input, source };
+}
+
+/** Body of POST /lens/tap. */
+export function tapBody(action: LensAction, source: InputSource): string {
+  return JSON.stringify({ action, source });
+}

@@ -2,7 +2,7 @@
 
 [![tests](https://github.com/NadyKor15/said-and-done-app/actions/workflows/tests.yml/badge.svg?branch=sdcode)](https://github.com/NadyKor15/said-and-done-app/actions/workflows/tests.yml)
 
-**26 Nov: all five moments of the day ran live on two real Telegram accounts · 25 Nov, in the Even Hub simulator: 4.2 s from the end of a voice recording to the preview in chat · 265 tests pass offline.**
+**26 Nov: all five moments of the day ran live on two real Telegram accounts · 25 Nov, in the Even Hub simulator: 4.2 s from the end of a voice recording to the preview in chat · 279 tests pass offline.**
 
 ![Say one phrase; the lens shows who gets what; one tap; the group gets one message with a "Got it" button](docs/media/demo.gif)
 
@@ -15,8 +15,9 @@ Built for "Heads Up: Even Realities" (Telegram track).
 - **What it is.** She says one phrase to the glasses, and her family and team each get their own task in Telegram. The lens shows one line, such as "Team: 1 of 2 got it · Oleg took the call · Anya: silent", and one tap answers or sends a reminder.
 - **What you see in the video.** Real screens of two phones on 26 Nov: Mike taps **I'll take it** first, and Grandma's card changes to "Mike is picking up Ronan ✓". On the lens, frames from the live server that day: the team summary and the countdown of a real drive, "Mike to Daycare · 4 min" → "1 min" → "Ronan is with Mike ✓". On 25 Nov, the glasses app in the Even Hub simulator listens to a phrase and hands it to the live bot.
 - **How it differs from Even AI.** Even AI, the assistant built into the glasses, answers her questions and controls the glasses' own features; Said & Done turns one phrase of hers into a task for each person in Telegram and shows on the lens who took what.
-- **Live proof.** On 26 Nov all five moments of the day ran on two phones with real Telegram accounts, including a real drive with live location (she sent the phrases as Telegram voice notes, not through the glasses mic, and a script sent the lens taps to the server). On 25 Nov the glasses app ran in the Even Hub simulator 0.9.5 against the live bot: 4.2 s from the end of the recording to the preview in her chat with the bot. 265 tests pass with no network, and on 23 Nov the tests caught all 6 deliberate breaks of the bot's core logic. Details: [What ran live](#what-ran-live-2526-nov-2026).
+- **Live proof.** On 26 Nov all five moments of the day ran on two phones with real Telegram accounts, including a real drive with live location (she sent the phrases as Telegram voice notes, not through the glasses mic, and a script sent the lens taps to the server). On 25 Nov the glasses app ran in the Even Hub simulator 0.9.5 against the live bot: 4.2 s from the end of the recording to the preview in her chat with the bot. 279 tests pass with no network, and on 23 Nov the tests caught all 6 deliberate breaks of the bot's core logic. Details: [What ran live](#what-ran-live-2526-nov-2026).
 - **Read and write.** She reads one line on the lens. She writes with one phrase and one tap. She replies in her own name with a swipe and a tap, through Telegram Business.
+- **R1 ring: supported in code.** Ring taps, swipes, long press (voice) and double tap (exit), SDK events with source RING, trigger the same actions as the glasses touchpad; covered by tests (`tests/ring-input.test.ts`), and the server logs the source of each tap and swipe.
 - **Try it without glasses.** `npm install && (cd glasses && npm install) && npm test && npm run demo:day` runs the whole day on a fake clock, with no token and no glasses, and prints every lens frame. Only the install needs the network.
 
 ## Connect in 3 steps
@@ -44,7 +45,7 @@ The group gets one message with a **Got it** button and a count. Each named pers
 | It ran live with real Telegram accounts on 26 Nov | [What ran live](#what-ran-live-2526-nov-2026) | Voice notes, the group message and private tasks, a reply sent as her, quiet mode, the pickup and a real drive |
 | The same code runs the whole day on a fake clock | `npm run demo:day` | 23 lens frames; the last is "Ronan is with Mike ✓" |
 | Logged lens frames are checked against this repository's layout code | `npm run replay:lens -- examples/lens-journal.sample.jsonl --step 0` | Replays a made-up sample journal and compares each frame with `layoutFrame`; exit code 1 if one differs |
-| The tests pass, offline after `npm install` | `npm install && npm test` | 28 files, 265 passed, 6 opt-in live tests skipped |
+| The tests pass, offline after `npm install` | `npm install && npm test` | 29 files, 279 passed, 6 opt-in live tests skipped |
 | It won't reply as her to a message older than 24 h | `server/src/core/business.ts` (`REPLY_WINDOW_MS`), `tests/core-decision-quiet.test.ts`; video 2:33–2:40 | "Can't reply as you · Sam wrote over 24 h ago" |
 | The video | [youtu.be/DFxpSneXS-g](https://youtu.be/DFxpSneXS-g) | 2:54; a corner caption marks each lens clip as live, replay, code demo or replica |
 
@@ -70,7 +71,7 @@ Quick start: `npm install && (cd glasses && npm install)` needs the network once
 |---|---|
 | `day1-probes` | 23 Nov: repository skeleton and the day-1 probes of the Telegram features the product depends on (`getMe`, inline buttons and the business connection worked live that day; Telegram refused the widget probe with 400). Kept as it was on 23 Nov. |
 | `day2-core` | 23 Nov: the core of all five moments of the day, with tests, a fake Bot API and the glasses app. Kept as it was on 23 Nov. Parts of it ran live that evening with a test group and one helper (tasks to the group, the pickup, live location); the arrival did not. The child in its demo is called Ronan. |
-| `sdcode` (default) | 25–27 Nov: names come from the config; "Sent ✓" when one person gets a task; voice from the glasses mic; English speech recognition (Groq); a log line for each message sent or edited; a name without a comma ("Oleg call Jane") is understood as an address; pickup times written "4.30", "4 30" or "four thirty" are understood; the child is Ronan everywhere; "Grandma sees the same" for one person. This code ran live on 25–26 Nov and is what the video shows. |
+| `sdcode` (default) | 25–27 Nov: names come from the config; "Sent ✓" when one person gets a task; voice from the glasses mic; English speech recognition (Groq); a log line for each message sent or edited; a name without a comma ("Oleg call Jane") is understood as an address; pickup times written "4.30", "4 30" or "four thirty" are understood; the child is Ronan everywhere; "Grandma sees the same" for one person. This code ran live on 25–26 Nov and is what the video shows. 29 Nov: the R1 ring in code (same actions as the touchpad, source in the log) and this README's top. |
 
 ## What ran live (25–26 Nov 2026)
 
@@ -111,7 +112,7 @@ Around them:
 
   No model is selected and no key is configured here.
 - `server/src/core/lens.ts` turns frames into layouts. The six frames are word for word from our approved lens mock of 23 Nov (one HTML page with the six frames on the 576 × 288 canvas, not in this repo), at its pixel positions. `checkLayout` enforces the G2 limits. `lens-hub.ts` holds the current frame: a moment that shows a frame also gets the taps.
-- `server/src/http.ts` serves the glasses: `GET /lens/state`, `GET /lens/stream` (Server-Sent Events), `POST /lens/tap` `{"action":"click"|"up"|"down"}` and `POST /lens/audio` (her voice from the glasses mic, below). `/lens/*` answers only loopback and tailnet peers (127/8, ::1, 100.64/10, fd7a:115c:a1e0::/48); with `--lens-key` every call needs the key, and `/lens/audio` always does.
+- `server/src/http.ts` serves the glasses: `GET /lens/state`, `GET /lens/stream` (Server-Sent Events), `POST /lens/tap` `{"action":"click"|"up"|"down", "source":"glasses_r"|"ring"|"glasses_l"|"unspecified"}` (the server logs `lens tap: <action> (source <source>)`) and `POST /lens/audio` (her voice from the glasses mic, below). `/lens/*` answers only loopback and tailnet peers (127/8, ::1, 100.64/10, fd7a:115c:a1e0::/48); with `--lens-key` every call needs the key, and `/lens/audio` always does.
 - **Voice from the glasses** (`server/src/lens-audio.ts`, `glasses/src/main.ts`): long press on the glasses = push to talk (release sends); on the idle frame a tap starts and the next tap sends. The app opens the mic with `bridge.audioControl(true, AudioInputSource.Glasses)`, collects `audioEvent.audioPcm` (16 kHz mono s16le, 100 ms per event) and posts it in ~0.5 s chunks: `POST /lens/audio?session=<id>&seq=<n>[&end=1][&via=hold|tap]`. The lens shows "Listening… · recording · N s" over the current frame (taps go nowhere meanwhile), then "Heard ✓". The last chunk goes to speech to text (next item) through a temp WAV that is deleted right after, and the text goes to the same `say` as typed words and Telegram voice notes. If nothing comes of it (too short, nothing recognized, recognizer error, no end within 10 s), the covered frame and its taps come back. At most 30 s per phrase. Log: `audio from glasses: N chunks, N events, X s → text N chars → <moment> (stt X s, end → moment X s)`, never the words.
 - **Speech to text by language** (`server/src/stt-groq.ts`), config `sttLanguage`, for both Telegram voice notes and the glasses mic: `auto` (default) and `ru` → `stt-local` (parakeet, on the Mac that runs the bot, as before); `en` → Groq `whisper-large-v3` with `language=en`, a **cloud** call: her audio leaves the Mac. The on-device model picks the language by itself and writes her accented English in Cyrillic letters, so English goes to a different engine. Each phrase sent to Groq logs `stt: groq(en) cloud` (never the words). The Groq key comes from `SAID_DONE_GROQ_KEY` or the vault (see "Secrets") and is kept in memory only. Optional `sttEnglish: {engine: "local-then-groq", localModel, localRevision}` reads English first on the Mac with parakeet v2 (English only, `mlx-community/parakeet-tdt-0.6b-v2` pinned to a commit, from the local cache, offline, one CLI process per phrase; `stt: parakeet-v2(en) local`), and Groq only if it fails, times out or hears nothing. Default `engine: "groq"`: on her accented phrase v2 made 2 word errors of 15, one of them the addressee's name ("Oleg" → "Alyaq"), so nobody got a personal task (2026-11-26). Since then the planner reads address forms without commas at a phrase or sentence start, for roster names and before an errand verb only ("Oleg call Jane", "Tell Anya print…", and "called"/"sent", which speech to text writes for "call"/"send"); "Oleg took the call" or "Oleg is waiting" stay as they are. `sttEnglish.nameSnap` (default `false`) also snaps a misheard roster name in the local v2 text (`server/src/name-snap.ts`: same sound key, not an ordinary word or a known proper name, exactly one candidate). On 15 phrases of hers (12 addressees): v2 7/12, v2 + snapping 11/12, Groq 11/12, Groq + snapping 12/12, no task ever given to someone not named.
 - Names in what the bot writes come from the config: `people[].name` and `kids[].name` (her `/start` hint, the family welcome, the pickup texts, the widget preview). Renaming someone is a config change only; keep the `key`. A config without `kids[]` still works; the texts then name no kid.
@@ -185,11 +186,12 @@ Simulator screenshots of the frames: `docs/simulator-2026-11-23/`.
 | `/lens/state`, `/lens/stream` (SSE), `/lens/tap`, lens key | `http-lens-bot.test.ts` | ✅ tests |
 | Lens frames = the approved mock (texts, positions, G2 limits) | `core-lens.test.ts`, `day.e2e.test.ts` | ✅ tests |
 | Glasses app draws all frames; tap, swipe down, swipe up reach `POST /lens/tap` | Even Hub simulator 0.9.5, 2026-11-23T20:16:54Z–20:17:46Z (`npm run sim:shots`, screenshots in `docs/simulator-2026-11-23/`); 27 Nov: the logged frames of 26 Nov, plus the idle screen, the team send, the decision and the 24 h block run in the simulator | ✅ simulator · ⏳ G2 |
+| R1 ring: taps, swipes, long presses and double taps with SDK `eventSource` RING give the same actions as the glasses touchpad; unknown sources are ignored; the server logs the source of each tap and swipe | `tests/ring-input.test.ts`; mutation check 29 Nov (4 of 4 caught) | ✅ tests |
 | Voice from the glasses mic → speech to text → "Ready to send" | `sdcode-lens-audio.test.ts`; the simulator mic (`--aid`) with a synthetic voice + the live bot, 25 Nov | ✅ tests · ✅ simulator · ⏳ G2 |
 | English voice notes → Groq → the planner | `stt-groq.test.ts`; opt-in `stt-live.test.ts` 26 Nov; live 26 Nov | ✅ tests · ✅ live |
 | The whole day end to end | `day.e2e.test.ts` = `npm run demo:day` | ✅ tests (fake clock, fake Bot API) |
 
-`npm test`: 28 files, 265 tests passing; 6 more are opt-in live tests (`SDCODE_REAL_STT`, `SD_STT_LIVE`) and are skipped by default.
+`npm test`: 29 files, 279 tests passing; 6 more are opt-in live tests (`SDCODE_REAL_STT`, `SD_STT_LIVE`) and are skipped by default.
 
 Mutation check (2026-11-23T20:12Z, on the code of that day; not re-run for the whole core since): six hand mutations of the core, each applied to the committed file and restored afterwards (`git diff` clean). All six were caught:
 
@@ -202,6 +204,8 @@ Mutation check (2026-11-23T20:12Z, on the code of that day; not re-run for the w
 | Anyone's location counts | 1 |
 | Repeated update handled again | 3 |
 
+Ring mutations (2026-11-29, on a copy of the committed code, the original left untouched; control run 279 passed): ring read as the left temple — 9 failing tests; ring read as unknown — 9; unknown source accepted — 1; ring swipe up and down swapped — 1. All four caught.
+
 ### Not checked yet
 
 - **The reply blocked after 24 h** has not happened live; it is covered by tests and was shown in the simulator on a fake clock.
@@ -209,7 +213,7 @@ Mutation check (2026-11-23T20:12Z, on the code of that day; not re-run for the w
   - Its font differs from the glasses.
   - Image-size limits are not enforced in it.
   - Raw Gray8 images, the `√` glyph and the swipe events (`SCROLL_TOP` / `SCROLL_BOTTOM`) have to be checked on G2.
-- **The R1 ring** is not wired in this branch and was not tested. In the video the ring swipe and tap are drawn scenes; the same actions are the swipe and tap on the glasses (the video says so on screen: "Dramatization · ring = glasses touchpad: swipe to choose, tap to send").
+- **The R1 ring in the video.** The ring scenes are drawn ("Dramatization · ring = glasses touchpad: swipe to choose, tap to send"). In code the ring gives the same actions as the touchpad (see the status table).
 - Voice from the glasses: tested with a fake recognizer and once with the real `stt-local` on a PCM fixture made by macOS `say` (2026-11-25, opt-in test `SDCODE_REAL_STT`). It also ran in the Even Hub simulator on 25 Nov with a synthetic voice (see "What ran live"). It has not run with her own voice through the glasses, or on G2. Whether `audioPcm` arrives as bytes, a number list or base64 is handled all three ways (`pcmBytes`).
 - English speech to text: Groq is faked in `tests/stt-groq.test.ts`; the opt-in live test `tests/stt-live.test.ts` (`SD_STT_LIVE=1`, private recordings, not in the repo) ran on 2026-11-26: her accented English phrase → 0 word errors of 15 via Groq, both from the glasses PCM and from a Telegram `.oga`; the same phrase through `stt-local` → Cyrillic (the control); a Russian voice note through `stt-local` → Cyrillic as before.
 - `LlmPlanner` with a real model: the model has not been chosen; tests use a fake provider.
@@ -287,7 +291,7 @@ npx evenhub qr --url "http://<LAN-IP>:5173"   # sideload to G2 from the Even app
 npm run pack           # .ehpk
 ```
 
-The app reads `VITE_SERVER_URL` (default `http://localhost:8787`). The server origin must be in `app.json` → `permissions` → `network.whitelist`: add the LAN origin for hardware and the HTTPS origin for the demo. A tap sends `click`, a swipe sends `up`/`down`, and a double tap exits with the system confirmation.
+The app reads `VITE_SERVER_URL` (default `http://localhost:8787`). The server origin must be in `app.json` → `permissions` → `network.whitelist`: add the LAN origin for hardware and the HTTPS origin for the demo. A tap sends `click`, a swipe sends `up`/`down` (the R1 ring sends the same, with source `ring`), and a double tap exits with the system confirmation.
 
 ## What the API turned out to be, compared with our plan (day 1)
 

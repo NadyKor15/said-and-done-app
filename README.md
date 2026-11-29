@@ -6,7 +6,7 @@
 
 ![Say one phrase; the lens shows who gets what; one tap; the group gets one message with a "Got it" button](docs/media/demo.gif)
 
-▶ Video (2:54): https://youtu.be/DFxpSneXS-g
+▶ [Video (2:54)](https://youtu.be/DFxpSneXS-g) · 🕹 [Try it in your browser](https://saiddone.retailbox-automation.com) (no account, no Telegram, no glasses)
 
 Built for "Heads Up: Even Realities" (Telegram track).
 
@@ -18,7 +18,7 @@ Built for "Heads Up: Even Realities" (Telegram track).
 - **Live proof.** On 26 Nov all five moments of the day ran on two phones with real Telegram accounts, including a real drive with live location (she sent the phrases as Telegram voice notes, not through the glasses mic, and a script sent the lens taps to the server). On 25 Nov the glasses app ran in the Even Hub simulator 0.9.5 against the live bot: 4.2 s from the end of the recording to the preview in her chat with the bot. 279 tests pass with no network, and on 23 Nov the tests caught all 6 deliberate breaks of the bot's core logic. Details: [What ran live](#what-ran-live-2526-nov-2026).
 - **Read and write.** She reads one line on the lens. She writes with one phrase and one tap. She replies in her own name with a swipe and a tap, through Telegram Business.
 - **R1 ring: supported in code.** Ring taps, swipes, long press (voice) and double tap (exit), SDK events with source RING, trigger the same actions as the glasses touchpad; covered by tests (`tests/ring-input.test.ts`), and the server logs the source of each tap and swipe.
-- **Try it without glasses.** `npm install && (cd glasses && npm install) && npm test && npm run demo:day` runs the whole day on a fake clock, with no token and no glasses, and prints every lens frame. Only the install needs the network.
+- **Try it without glasses.** https://saiddone.retailbox-automation.com runs the bot's own core in your browser; you type the phrases, Telegram is simulated, no account. Or locally: `npm install && (cd glasses && npm install) && npm test && npm run demo:day` runs the whole day on a test clock, with no token and no glasses, and prints every lens frame in the terminal. Only the install needs the network.
 
 ## Connect in 3 steps
 

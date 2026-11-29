@@ -6,14 +6,14 @@
 
 ![Say one phrase; the lens shows who gets what; one tap; the group gets one message with a "Got it" button](docs/media/demo.gif)
 
-▶ [Video (2:54)](https://youtu.be/DFxpSneXS-g) · 🕹 [Try it in your browser](https://saiddone.retailbox-automation.com) (no account, no Telegram, no glasses)
+▶ [Video (3:00)](https://youtu.be/lLxN8MknGc4) · 🕹 [Try it in your browser](https://saiddone.retailbox-automation.com) (no account, no Telegram, no glasses)
 
 Built for "Heads Up: Even Realities" (Telegram track).
 
 ## For judges in 60 seconds
 
 - **What it is.** She says one phrase to the glasses, and her family and team each get their own task in Telegram. The lens shows one line, such as "Team: 1 of 2 got it · Oleg took the call · Anya: silent", and one tap answers or sends a reminder.
-- **What you see in the video.** Real screens of two phones on 26 Nov: Mike taps **I'll take it** first, and Grandma's card changes to "Mike is picking up Ronan ✓". On the lens, frames from the live server that day: the team summary and the countdown of a real drive, "Mike to Daycare · 4 min" → "1 min" → "Ronan is with Mike ✓". On 25 Nov, the glasses app in the Even Hub simulator listens to a phrase and hands it to the live bot.
+- **What you see in the video.** Real screens of two phones on 26 Nov: Mike taps **I'll take it** first, and Grandma's card changes to "Mike is picking up Ronan ✓". On the lens, frames from the live server that day: the team summary and the countdown of a real drive, "Mike to Daycare · 4 min" → "1 min" → "Ronan is with Mike ✓". On 25 Nov, the glasses app in the Even Hub simulator listens to a phrase and hands it to the live bot. From 1:57 the video shows the three connect steps: Telegram Business → Chatbots, a family member's **Start**, the glasses app.
 - **How it differs from Even AI.** Even AI, the assistant built into the glasses, answers her questions and controls the glasses' own features; Said & Done turns one phrase of hers into a task for each person in Telegram and shows on the lens who took what.
 - **Live proof.** On 26 Nov all five moments of the day ran on two phones with real Telegram accounts, including a real drive with live location (she sent the phrases as Telegram voice notes, not through the glasses mic, and a script sent the lens taps to the server). On 25 Nov the glasses app ran in the Even Hub simulator 0.9.5 against the live bot: 4.2 s from the end of the recording to the preview in her chat with the bot. 279 tests pass with no network, and on 23 Nov the tests caught all 6 deliberate breaks of the bot's core logic. Details: [What ran live](#what-ran-live-2526-nov-2026).
 - **Read and write.** She reads one line on the lens. She writes with one phrase and one tap. She replies in her own name with a swipe and a tap, through Telegram Business.
@@ -46,8 +46,8 @@ The group gets one message with a **Got it** button and a count. Each named pers
 | The same code runs the whole day on a fake clock | `npm run demo:day` | 23 lens frames; the last is "Ronan is with Mike ✓" |
 | Logged lens frames are checked against this repository's layout code | `npm run replay:lens -- examples/lens-journal.sample.jsonl --step 0` | Replays a made-up sample journal and compares each frame with `layoutFrame`; exit code 1 if one differs |
 | The tests pass, offline after `npm install` | `npm install && npm test` | 29 files, 279 passed, 6 opt-in live tests skipped |
-| It won't reply as her to a message older than 24 h | `server/src/core/business.ts` (`REPLY_WINDOW_MS`), `tests/core-decision-quiet.test.ts`; video 2:33–2:40 | "Can't reply as you · Sam wrote over 24 h ago" |
-| The video | [youtu.be/DFxpSneXS-g](https://youtu.be/DFxpSneXS-g) | 2:54; a corner caption marks each lens clip as live, replay, code demo or replica |
+| It won't reply as her to a message older than 24 h | `server/src/core/business.ts` (`REPLY_WINDOW_MS`), `tests/core-decision-quiet.test.ts`; video 2:39–2:46 | "Can't reply as you · Sam wrote over 24 h ago" |
+| The video | [youtu.be/lLxN8MknGc4](https://youtu.be/lLxN8MknGc4) | 3:00; a corner caption marks each lens clip as live, replay, code demo or replica |
 
 ## Gallery
 
@@ -59,9 +59,9 @@ The group gets one message with a **Got it** button and a count. Each named pers
 
 ## This repository
 
-This branch, `sdcode`, is the default branch. It holds the code shown in the demo video. The code shown at 2:04 in the video (`assign.ts`) is from commit [`d404dbc`](https://github.com/NadyKor15/said-and-done-app/commit/d404dbc). The live run on 26 Nov used `41677b3`, and from 19:20 UTC it also ran the pickup-time fix that went into `d34aa31`.
+This branch, `sdcode`, is the default branch. It holds the code shown in the demo video. The code shown at 2:15 in the video (`assign.ts`) is from commit [`d404dbc`](https://github.com/NadyKor15/said-and-done-app/commit/d404dbc). The live run on 26 Nov used `41677b3`, and from 19:20 UTC it also ran the pickup-time fix that went into `d34aa31`.
 
-> **About commit ids.** This repository is a public copy of a private working repository. Before publication, its history was rewritten to remove internal configuration identifiers, so every commit here has a different id from the private one. The ids in this README are the ones in this repository. The code frame at 2:04 in the video shows `said-and-done-app / server/src/core/moments/assign.ts · d404dbc`; that commit is [`d404dbc`](https://github.com/NadyKor15/said-and-done-app/commit/d404dbc) in this repository.
+> **About commit ids.** This repository is a public copy of a private working repository. Before publication, its history was rewritten to remove internal configuration identifiers, so every commit here has a different id from the private one. The ids in this README are the ones in this repository. The code frame at 2:15 in the video shows `said-and-done-app / server/src/core/moments/assign.ts · d404dbc`; that commit is [`d404dbc`](https://github.com/NadyKor15/said-and-done-app/commit/d404dbc) in this repository.
 
 Quick start: `npm install && (cd glasses && npm install)` needs the network once; after that, `npm test && npm run demo:day` run without network and without a token.
 
